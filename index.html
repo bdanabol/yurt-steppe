@@ -114,8 +114,9 @@ body.camNone #grain{display:none}
 @keyframes grain{0%{transform:translate(0,0)}20%{transform:translate(-23px,14px)}40%{transform:translate(17px,-29px)}60%{transform:translate(-9px,31px)}80%{transform:translate(28px,7px)}}
 #loading{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:var(--bg);z-index:5;font:12px ui-monospace,Menlo,monospace;letter-spacing:.08em;color:var(--dim);text-align:center;padding:16px}
 #loading .barx{width:220px;height:2px;background:var(--line);overflow:hidden}#loading .barx i{display:block;height:100%;width:0;background:var(--accent);transition:width .2s}
-#vload{position:absolute;right:12px;top:12px;padding:5px 10px;border-radius:99px;background:rgba(0,0,0,.45);color:#fff;font:500 12px/1.2 ui-sans-serif,-apple-system,sans-serif;opacity:0;transition:opacity .6s;pointer-events:none}
-#vload.on{opacity:.85}
+#vload{position:absolute;right:14px;top:14px;width:22px;height:22px;border-radius:50%;--p:0;background:conic-gradient(rgba(255,255,255,.9) calc(var(--p)*1%),rgba(255,255,255,.18) 0);-webkit-mask:radial-gradient(circle,transparent 7px,#000 8px);mask:radial-gradient(circle,transparent 7px,#000 8px);opacity:0;transition:opacity .6s;pointer-events:none;animation:vspin 1.4s linear infinite}
+@keyframes vspin{to{transform:rotate(360deg)}}
+#vload.on{opacity:.8}
 #cap{position:absolute;left:50%;bottom:7%;transform:translateX(-50%);font:500 clamp(13px,1.9vw,22px)/1.2 ui-sans-serif,-apple-system,sans-serif;color:#fff;text-shadow:0 2px 12px rgba(0,0,0,.8);white-space:nowrap;opacity:0;transition:opacity .8s;pointer-events:none}
 #cap.on{opacity:1}
 </style>
@@ -126,7 +127,7 @@ body.camNone #grain{display:none}
   <div id="hud"><div class="tr"><span class="rec"></span>CAM 04 · YURT STEPPE<br><span id="clock"></span></div></div>
   <div id="hotspots"></div>
   <div id="cap" aria-live="polite"></div>
-  <div id="vload" aria-live="polite"></div>
+  <div id="vload" role="progressbar" aria-label="Loading"></div>
   <div id="orbH" role="slider" tabindex="0" aria-label="Light orb: drag to move, scroll or Page Up/Down to change depth"></div>
 </div></div>
 
@@ -1030,7 +1031,7 @@ function loadBadge(){
   let have = 0; for (const v of vids){ const b = v.buffered; have += v.readyState >= 4 ? 1 : v.duration > 0 && b.length ? Math.min(1, b.end(b.length - 1)/v.duration) : 0; }
   const pc = Math.round(have/vids.length*100), el = $('vload');
   if (pc >= 99){ el.classList.remove('on'); return true; }
-  el.textContent = `Loading video ${pc}%`; el.classList.add('on'); return false;
+  el.style.setProperty('--p', Math.max(12, pc)); el.classList.add('on'); return false;
 }
 function horseGo(){
   if (!V.on || V.horsePlaying) return false;
