@@ -551,8 +551,11 @@ void main(){
   // lightning
   if (uFlash > .001){
     if (uBoltB < .5 && uFlashOn > .5){
-      // photographed lightning frame: the whole valley lit, with its own bolt
-      col = mix(col, texture(uFlashI, p).rgb * 1.12, clamp(uFlash*1.15, 0., 1.));
+      // photographed lightning frame, used only as a light map: how much brighter each spot gets.
+      // The frame itself is never pasted in, so the door, horse, tree and water keep moving through the flash.
+      vec3 fl = texture(uFlashI, p).rgb * 1.12, base = texture(uImg, p).rgb;
+      float g = clamp((dot(fl, vec3(.3,.59,.11)) + .03) / (dot(base, vec3(.3,.59,.11)) + .03), 1., 8.);
+      col = mix(col, col * g * vec3(.93, .98, 1.08), clamp(uFlash*1.15, 0., 1.));
     } else {
       col += uFlash * (img*.6 + vec3(.35,.4,.5)*(sky*1.5 + .15));
       vec2 bu = vec2((p.x - uBoltX)/.5 + .5, p.y/.52);
