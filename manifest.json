@@ -4,7 +4,7 @@
   "description": "A living photograph of a Kazakh yurt on the rainy steppe, relit live in WebGL.",
   "start_url": "./",
   "display": "fullscreen",
-  "orientation": "landscape",
+  "orientation": "any",
   "background_color": "#06080b",
   "theme_color": "#06080b"
 }

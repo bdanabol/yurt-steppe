@@ -90,11 +90,6 @@ button.b.on{background:rgba(255,255,255,.9);color:#111;border-color:transparent}
 #dropL,#dropR{position:fixed;top:0;bottom:0;width:280px;background:rgba(255,179,92,.08);border:1px dashed rgba(255,179,92,.5);z-index:2;display:none;pointer-events:none}
 #dropL{left:0}#dropR{right:0}
 body.dragging #dropL.hot,body.dragging #dropR.hot{display:block}
-#rotate{position:fixed;inset:0;z-index:6;display:none;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:var(--bg);text-align:center;padding:24px;font-size:14px}
-#rotate span{color:var(--dim)}
-#rotate .ph{width:34px;height:58px;border:2px solid var(--fg);border-radius:7px;margin-bottom:8px;animation:turn 2.2s ease-in-out infinite}
-@keyframes turn{0%,20%{transform:rotate(0)}50%,80%{transform:rotate(-90deg)}100%{transform:rotate(0)}}
-@media (orientation:portrait) and (max-width:760px) and (pointer:coarse){ body:not(.portraitOk) #rotate{display:flex} }
 /* phone held sideways: a slim side drawer, bigger touch rows */
 @media (max-height:520px) and (orientation:landscape){
   #panel{padding:8px 10px calc(10px + env(safe-area-inset-bottom))}
@@ -181,7 +176,6 @@ body.camNone #grain{display:none}
 </section>
 <div id="dropL"></div><div id="dropR"></div>
 
-<div id="rotate" role="dialog" aria-label="Rotate your phone"><div class="ph"></div><b>Turn your phone sideways</b><span>Yurt Steppe is made for landscape.</span><button class="b" id="rotGo">Continue</button></div>
 <div id="grain"></div>
 <div id="loading"><div id="ltext">ЖҮКТЕЛУДЕ…</div><div class="barx"><i id="lbar"></i></div></div>
 
@@ -916,13 +910,12 @@ layout();
 $('bSound').onclick = () => { if (A.auto){ A.auto = false; if (AC && AC.state !== 'running'){ AC.resume(); return; } } toggleAudio(); };
 function goLandscape(){
   const el = document.documentElement;
-  if (!document.fullscreenElement && el.requestFullscreen) el.requestFullscreen({ navigationUI:'hide' }).then(() => screen.orientation?.lock?.('landscape')).catch(() => {});
+  if (!document.fullscreenElement && el.requestFullscreen) el.requestFullscreen({ navigationUI:'hide' }).catch(() => {});
   else if (document.fullscreenElement) document.exitFullscreen?.();
 }
 if (!document.fullscreenEnabled) $('bFull').style.display = 'none';
 $('bFull').onclick = goLandscape;
 document.addEventListener('fullscreenchange', () => { $('bFull').textContent = document.fullscreenElement ? 'Exit fullscreen' : 'Fullscreen'; });
-$('rotGo').onclick = () => { document.body.classList.add('portraitOk'); goLandscape(); };
 window.addEventListener('keydown', e => {
   if (e.target.tagName === 'INPUT' || e.target === orbH) return;
   if (e.key === 'd') setMin(!S.ui.min);
