@@ -94,7 +94,7 @@ body.dragging #dropL.hot,body.dragging #dropR.hot{display:block}
 #rotate span{color:var(--dim)}
 #rotate .ph{width:34px;height:58px;border:2px solid var(--fg);border-radius:7px;margin-bottom:8px;animation:turn 2.2s ease-in-out infinite}
 @keyframes turn{0%,20%{transform:rotate(0)}50%,80%{transform:rotate(-90deg)}100%{transform:rotate(0)}}
-@media (orientation:portrait) and (max-width:760px){ body:not(.portraitOk) #rotate{display:flex} }
+@media (orientation:portrait) and (max-width:760px) and (pointer:coarse){ body:not(.portraitOk) #rotate{display:flex} }
 /* phone held sideways: a slim side drawer, bigger touch rows */
 @media (max-height:520px) and (orientation:landscape){
   #panel{padding:8px 10px calc(10px + env(safe-area-inset-bottom))}
@@ -119,6 +119,8 @@ body.camNone #grain{display:none}
 @keyframes grain{0%{transform:translate(0,0)}20%{transform:translate(-23px,14px)}40%{transform:translate(17px,-29px)}60%{transform:translate(-9px,31px)}80%{transform:translate(28px,7px)}}
 #loading{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:var(--bg);z-index:5;font:12px ui-monospace,Menlo,monospace;letter-spacing:.08em;color:var(--dim);text-align:center;padding:16px}
 #loading .barx{width:220px;height:2px;background:var(--line);overflow:hidden}#loading .barx i{display:block;height:100%;width:0;background:var(--accent);transition:width .2s}
+#vload{position:absolute;right:12px;top:12px;padding:5px 10px;border-radius:99px;background:rgba(0,0,0,.45);color:#fff;font:500 12px/1.2 ui-sans-serif,-apple-system,sans-serif;opacity:0;transition:opacity .6s;pointer-events:none}
+#vload.on{opacity:.85}
 #cap{position:absolute;left:50%;bottom:7%;transform:translateX(-50%);font:500 clamp(13px,1.9vw,22px)/1.2 ui-sans-serif,-apple-system,sans-serif;color:#fff;text-shadow:0 2px 12px rgba(0,0,0,.8);white-space:nowrap;opacity:0;transition:opacity .8s;pointer-events:none}
 #cap.on{opacity:1}
 </style>
@@ -129,6 +131,7 @@ body.camNone #grain{display:none}
   <div id="hud"><div class="tr"><span class="rec"></span>CAM 04 · YURT STEPPE<br><span id="clock"></span></div></div>
   <div id="hotspots"></div>
   <div id="cap" aria-live="polite"></div>
+  <div id="vload" aria-live="polite"></div>
   <div id="orbH" role="slider" tabindex="0" aria-label="Light orb: drag to move, scroll or Page Up/Down to change depth"></div>
 </div></div>
 
@@ -144,7 +147,7 @@ body.camNone #grain{display:none}
   </header>
   <div class="body">
     <button class="b" id="bPlay" style="width:100%;margin-bottom:8px">▶ Play the scenario</button>
-    <div class="btns two" style="margin-top:0"><button class="b" id="bSound">Sound off</button><button class="b" id="bFull">Fullscreen</button></div>
+    <div class="btns two" style="margin-top:0"><button class="b on" id="bSound">Sound on</button><button class="b" id="bFull">Fullscreen</button></div>
 
     <h3>Lights</h3>
     <div id="lights"></div>
@@ -910,7 +913,7 @@ $('pSide').onclick = e => { e.stopPropagation(); S.ui.side = S.ui.side === 'L' ?
   hd.addEventListener('pointerup', end); hd.addEventListener('pointercancel', end); }
 window.addEventListener('resize', layout);
 layout();
-$('bSound').onclick = () => { toggleAudio(); };
+$('bSound').onclick = () => { if (A.auto){ A.auto = false; if (AC && AC.state !== 'running'){ AC.resume(); return; } } toggleAudio(); };
 function goLandscape(){
   const el = document.documentElement;
   if (!document.fullscreenElement && el.requestFullscreen) el.requestFullscreen({ navigationUI:'hide' }).then(() => screen.orientation?.lock?.('landscape')).catch(() => {});
@@ -1027,9 +1030,19 @@ async function initMedia(){
   still('rain_wet.jpg', 12, 'uWetOn'); still('flash_lit.jpg', 13, 'uFlashOn'); still('bolt_1.jpg', 14, 'uFlashOn'); still('fire_off.jpg', 15, 'uFireOffOn');
   V.on = true;
 }
+const full = v => { const b = v.buffered; return v.duration > 0 && b.length > 0 && b.end(b.length - 1) >= v.duration - .25; };
+// small badge while the clips stream in (slow links can take a minute or two)
+function loadBadge(){
+  const vids = [V.door, V.horse, V.rain, V.treeB, V.treeW, V.sky?.v[0], V.rivC?.v[0], V.rivF?.v[0]].filter(Boolean);
+  let have = 0; for (const v of vids){ const b = v.buffered; have += v.readyState >= 4 ? 1 : v.duration > 0 && b.length ? Math.min(1, b.end(b.length - 1)/v.duration) : 0; }
+  const pc = Math.round(have/vids.length*100), el = $('vload');
+  if (pc >= 99){ el.classList.remove('on'); return true; }
+  el.textContent = `Loading video ${pc}%`; el.classList.add('on'); return false;
+}
 function horseGo(){
-  if (!V.on || V.horsePlaying || V.horse.readyState < 2) return false;
-  V.horse.currentTime = 0; V.horse.play().catch(() => {}); V.horsePlaying = true; return true;
+  if (!V.on || V.horsePlaying) return false;
+  if (V.horse.readyState >= 2) V.horse.currentTime = 0;
+  V.horse.play().catch(() => {}); V.horsePlaying = true; return true;
 }
 function mediaFrame(dt){
   const k = 1 - Math.exp(-dt*3), ease = (n, target) => V.w[n] += (target - V.w[n])*k;
@@ -1185,6 +1198,9 @@ new ResizeObserver(() => W && resize()).observe($('stage'));
   $('loading').remove();
   if (!qs.has('novid')) initMedia().catch(e => console.warn('media', e));
   window.__scene = { S, lightning, V, actions, syncUI, allOff, relight, renderLights };
+  A.auto = true; toggleAudio();  // sound is on unless the viewer turns it off
+  const wake = () => { if (AC && A.on && AC.state !== 'running') AC.resume(); if (AC && AC.state === 'running'){ A.auto = false; for (const e of ['pointerdown','touchend','keydown']) removeEventListener(e, wake, true); } };
+  for (const e of ['pointerdown','touchend','keydown']) addEventListener(e, wake, true);
 
   const t0 = performance.now(); let prev = t0;
   const clock = $('clock');
@@ -1192,14 +1208,14 @@ new ResizeObserver(() => W && resize()).observe($('stage'));
     const t = (now - t0)/1000, dt = Math.min(.1, (now - prev)/1000); prev = now;
     if (S.auto && now - lastInput > 3500) mouseT = [Math.sin(t*.23)*.6, Math.sin(t*.17+1)*.35];
     const k = 1 - Math.exp(-dt*3); mouse[0] += (mouseT[0]-mouse[0])*k; mouse[1] += (mouseT[1]-mouse[1])*k;
-    S.door += Math.max(-dt/3.2, Math.min(dt/3.2, S.doorT - S.door)); S.smoke += (S.smokeT - S.smoke)*(1 - Math.exp(-dt*1.2));
+    if (!(V.on && S.doorT > S.door && S.door < .01 && !full(V.door))) S.door += Math.max(-dt/3.2, Math.min(dt/3.2, S.doorT - S.door)); S.smoke += (S.smokeT - S.smoke)*(1 - Math.exp(-dt*1.2));
     if (Math.random() < dt*.012*S.rain*S.rain) lightning();
     S.flash = flashAt(now/1000);
     // the river eases toward its goal over ~5 s, and only once both water clips are running, so no layer pops in
     if (!V.on || V.rivReady) S.flow += Math.max(-dt/8, Math.min(dt/8, S.flowGoal - S.flow));
     S.flowT += dt*(.4 + S.flow*1.8); gl.uniform1f(U.uFT, S.flowT); gl.uniform1f(U.uFlow, S.flow);
     if (Math.random() < dt/30) actions.horse();
-    if (V.on) mediaFrame(dt);
+    if (V.on){ mediaFrame(dt); if (!V.loaded && (V.lt = (V.lt || 0) + dt) > .5){ V.lt = 0; V.loaded = loadBadge(); } }
     gl.uniform2f(U.uRes, W, H); gl.uniform2f(U.uMouse, camX(), mouse[1]);
     gl.uniform1f(U.uT, t); gl.uniform1f(U.uPar, S.par); gl.uniform1f(U.uRain, S.rain); gl.uniform1f(U.uWind, S.wind);
     gl.uniform1f(U.uFog, S.fog); gl.uniform1f(U.uNight, S.night); gl.uniform1f(U.uFire, S.fire); gl.uniform1f(U.uDoor, S.door);
