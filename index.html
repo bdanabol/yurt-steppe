@@ -1,0 +1,1225 @@
+<!doctype html>
+<html lang="kk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#06080b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.json">
+<title>Yurt Steppe</title>
+<meta name="description" content="Yurt Steppe: a living photograph of a Kazakh yurt on the rainy steppe, rendered live in WebGL. Relight it with a movable ball of light, change the weather, open the door, flood the river, and look around it with depth parallax.">
+
+<style>
+:root{--bg:#06080b;--fg:#eef1f5;--dim:#8d96a4;--line:rgba(255,255,255,.1);--glass:rgba(16,19,25,.68);--accent:#ffb35c}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font:12px/1.35 ui-sans-serif,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none}
+#stage{position:fixed;top:0;bottom:0;left:var(--pl,0px);right:var(--pr,0px);display:flex;align-items:center;justify-content:center;transition:left .22s ease,right .22s ease}
+#wrap{position:relative;width:100%;height:100%}
+canvas#gl{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:crosshair;touch-action:none}
+#hud{position:absolute;inset:0;pointer-events:none;font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.06em;color:rgba(255,255,255,.82);text-shadow:0 1px 2px #000}
+#hud .tr{position:absolute;right:14px;top:12px;text-align:right}
+#hud .rec{display:inline-block;width:8px;height:8px;border-radius:50%;background:#ff3b30;margin-right:6px;animation:blink 1.6s steps(2) infinite}
+@keyframes blink{50%{opacity:0}}
+body:not(.cam) #hud{display:none}
+.hs{position:absolute;width:30px;height:30px;margin:-15px 0 0 -15px;pointer-events:auto;cursor:pointer;border:0;background:none;padding:0}
+.hs::before{content:"";position:absolute;inset:10px;border-radius:50%;background:#fff;box-shadow:0 0 0 2px rgba(0,0,0,.35),0 0 12px rgba(255,255,255,.7);transition:transform .2s}
+.hs::after{content:"";position:absolute;inset:4px;border-radius:50%;border:1px solid rgba(255,255,255,.55);animation:pulse 2.4s ease-out infinite}
+@keyframes pulse{0%{transform:scale(.6);opacity:1}100%{transform:scale(1.6);opacity:0}}
+.hs:hover::before,.hs:focus-visible::before{transform:scale(1.35)}
+.hs .tip{position:absolute;left:50%;bottom:calc(100% + 6px);transform:translateX(-50%);white-space:nowrap;background:var(--glass);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1px solid var(--line);padding:6px 9px;border-radius:8px;font-size:12px;opacity:0;transition:opacity .15s;pointer-events:none}
+.hs .tip b{display:block;color:var(--accent);font-weight:600;margin-bottom:2px}
+.hs:hover .tip,.hs:focus-visible .tip,.hs.show .tip{opacity:1}
+body.nohs .hs{display:none}
+/* the orb's grab handle */
+#orbH{position:absolute;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;cursor:grab;touch-action:none;display:none;outline:none}
+#orbH::after{content:"";position:absolute;inset:0;border-radius:50%;border:1px dashed rgba(255,255,255,0);transition:border-color .2s}
+#orbH:hover::after,#orbH:focus-visible::after,#orbH.drag::after{border-color:rgba(255,255,255,.55)}
+#orbH.drag{cursor:grabbing}
+body.orb #orbH{display:block}
+/* control panel: a sidebar docked left or right, never over the photo */
+#panel{position:fixed;top:0;bottom:0;width:var(--pw,280px);overflow:auto;background:rgba(13,16,21,.96);border:0 solid var(--line);padding:10px 12px 14px;scrollbar-width:thin;z-index:3;font-size:var(--fs,12px)}
+body.dockL #panel{left:0;border-right-width:1px}
+body.dockR #panel{right:0;border-left-width:1px}
+body.pmin #panel{width:40px;padding:10px 4px;overflow:hidden}
+body.pmin #panel .body,body.pmin #panel header b,body.pmin #panel header small,body.pmin #panel .tools{display:none}
+body.pmin #panel header{flex-direction:column;align-items:center}
+#panel header{display:flex;align-items:center;gap:6px;padding:2px 0 8px;cursor:grab;touch-action:none}
+#panel header.drag{cursor:grabbing}
+#panel header b{font-size:1.08em;font-weight:600;white-space:nowrap}
+#panel header small{color:var(--dim);font-size:.92em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#panel .tools{display:flex;gap:2px;margin-left:auto}
+#panel header button.ic{font:inherit;font-size:13px;line-height:1;width:24px;height:24px;color:var(--dim);background:none;border:1px solid transparent;border-radius:6px;cursor:pointer;padding:0;flex:none}
+#panel header button.ic:hover{color:var(--fg);border-color:var(--line);background:rgba(255,255,255,.06)}
+#panel h3{margin:12px 0 4px;font-size:.84em;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);font-weight:600}
+.lrow{display:grid;grid-template-columns:12px 1fr 45% 16px;align-items:center;gap:8px;min-height:24px}
+.lrow .dot{width:9px;height:9px;border-radius:50%;border:0;padding:0;cursor:pointer;position:relative;overflow:hidden}
+.lrow .dot.off{opacity:.35;box-shadow:none!important}
+.lrow .dot input{position:absolute;inset:-6px;opacity:0;cursor:pointer}
+.lrow label{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lrow .x{font:inherit;color:var(--dim);background:none;border:0;padding:0;cursor:pointer;font-size:.92em}
+.row{display:grid;grid-template-columns:30% 1fr 28px;align-items:center;gap:8px;min-height:24px}
+.row span:last-child{text-align:right;color:var(--dim);font-variant-numeric:tabular-nums;font-size:.92em}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:16px;background:none;margin:0;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:2px;border-radius:2px;background:linear-gradient(90deg,rgba(255,255,255,.75) var(--v,50%),rgba(255,255,255,.16) var(--v,50%))}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:11px;height:11px;margin-top:-4.5px;border-radius:50%;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.5)}
+input[type=range]::-moz-range-track{height:2px;background:rgba(255,255,255,.16)}
+input[type=range]::-moz-range-progress{height:2px;background:rgba(255,255,255,.75)}
+input[type=range]::-moz-range-thumb{width:11px;height:11px;border:0;border-radius:50%;background:#fff}
+input[type=range]:focus-visible{outline:1px solid var(--accent);outline-offset:2px;border-radius:4px}
+.btns{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:8px 0 2px}
+.btns.two{grid-template-columns:1fr 1fr}
+button.b{font:inherit;color:var(--fg);background:rgba(255,255,255,.07);border:1px solid var(--line);border-radius:8px;padding:6px 6px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:background .15s,border-color .15s}
+button.b:hover{background:rgba(255,255,255,.13)}
+button.b.on{background:rgba(255,255,255,.9);color:#111;border-color:transparent}
+.orbline{display:flex;align-items:center;gap:8px;margin:2px 0 4px}
+.orbline .b{flex:1}
+.sw{width:18px;height:18px;border-radius:50%;border:2px solid transparent;padding:0;cursor:pointer;box-shadow:inset 0 0 0 1px rgba(0,0,0,.25);flex:none}
+.sw.on{border-color:#fff}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;background:rgba(0,0,0,.3);border-radius:9px;padding:3px}
+.seg button{font:inherit;color:var(--dim);background:none;border:0;border-radius:6px;padding:5px 0;cursor:pointer}
+.seg button.on{background:rgba(255,255,255,.9);color:#111}
+.chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}
+.chips .b{padding:4px 8px;font-size:.92em}
+.hint{color:var(--dim);font-size:.92em;margin:10px 0 0;line-height:1.45}
+.scenes{display:grid;grid-template-columns:1fr 1fr 1fr;gap:4px;background:rgba(0,0,0,.3);border-radius:9px;padding:3px}
+.scenes a,.scenes button{font:inherit;color:var(--dim);text-decoration:none;padding:5px 0;border-radius:6px;text-align:center;background:none;border:0;cursor:pointer}
+.scenes a:hover,.scenes button:hover{color:var(--fg)}
+.scenes a.on,.scenes button.on{color:#111;background:rgba(255,255,255,.9)}
+/* where the panel will land while its header is dragged */
+#dropL,#dropR{position:fixed;top:0;bottom:0;width:280px;background:rgba(255,179,92,.08);border:1px dashed rgba(255,179,92,.5);z-index:2;display:none;pointer-events:none}
+#dropL{left:0}#dropR{right:0}
+body.dragging #dropL.hot,body.dragging #dropR.hot{display:block}
+#rotate{position:fixed;inset:0;z-index:6;display:none;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:var(--bg);text-align:center;padding:24px;font-size:14px}
+#rotate span{color:var(--dim)}
+#rotate .ph{width:34px;height:58px;border:2px solid var(--fg);border-radius:7px;margin-bottom:8px;animation:turn 2.2s ease-in-out infinite}
+@keyframes turn{0%,20%{transform:rotate(0)}50%,80%{transform:rotate(-90deg)}100%{transform:rotate(0)}}
+@media (orientation:portrait) and (max-width:760px){ body:not(.portraitOk) #rotate{display:flex} }
+/* phone held sideways: a slim side drawer, bigger touch rows */
+@media (max-height:520px) and (orientation:landscape){
+  #panel{padding:8px 10px calc(10px + env(safe-area-inset-bottom))}
+  body.dockL #panel{padding-left:calc(10px + env(safe-area-inset-left))}
+  body.dockR #panel{padding-right:calc(10px + env(safe-area-inset-right))}
+  #panel h3{margin:9px 0 3px}
+  .row,.lrow{min-height:30px}
+  input[type=range]{height:26px}
+  input[type=range]::-webkit-slider-thumb{width:16px;height:16px;margin-top:-7px}
+  button.b{padding:8px 6px}
+  #pSmall,#pBig{display:none}
+  .hint{display:none}
+}
+@media (max-width:760px){
+  #stage{left:0!important;right:0!important;bottom:var(--pb,0px)}
+  #panel{top:auto;left:0!important;right:0!important;width:auto!important;height:46vh;border-width:1px 0 0 0!important}
+  body.pmin #panel{height:44px;width:auto!important}
+  body.pmin #panel header{flex-direction:row}
+}
+#grain{position:fixed;inset:-60px;pointer-events:none;z-index:2;opacity:.06;animation:grain .45s steps(1) infinite}
+body.camNone #grain{display:none}
+@keyframes grain{0%{transform:translate(0,0)}20%{transform:translate(-23px,14px)}40%{transform:translate(17px,-29px)}60%{transform:translate(-9px,31px)}80%{transform:translate(28px,7px)}}
+#loading{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:var(--bg);z-index:5;font:12px ui-monospace,Menlo,monospace;letter-spacing:.08em;color:var(--dim);text-align:center;padding:16px}
+#loading .barx{width:220px;height:2px;background:var(--line);overflow:hidden}#loading .barx i{display:block;height:100%;width:0;background:var(--accent);transition:width .2s}
+#cap{position:absolute;left:50%;bottom:7%;transform:translateX(-50%);font:500 clamp(13px,1.9vw,22px)/1.2 ui-sans-serif,-apple-system,sans-serif;color:#fff;text-shadow:0 2px 12px rgba(0,0,0,.8);white-space:nowrap;opacity:0;transition:opacity .8s;pointer-events:none}
+#cap.on{opacity:1}
+</style>
+</head>
+<body>
+<div id="stage"><div id="wrap">
+  <canvas id="gl"></canvas>
+  <div id="hud"><div class="tr"><span class="rec"></span>CAM 04 · YURT STEPPE<br><span id="clock"></span></div></div>
+  <div id="hotspots"></div>
+  <div id="cap" aria-live="polite"></div>
+  <div id="orbH" role="slider" tabindex="0" aria-label="Light orb: drag to move, scroll or Page Up/Down to change depth"></div>
+</div></div>
+
+<section id="panel" aria-label="Scene controls">
+  <header id="pHead" title="Drag to the other side of the screen">
+    <b>Yurt Steppe</b><small id="pSub"></small>
+    <span class="tools">
+      <button class="ic" id="pSmall" aria-label="Smaller panel">−</button>
+      <button class="ic" id="pBig" aria-label="Bigger panel">+</button>
+      <button class="ic" id="pSide" aria-label="Move panel to the other side">⇄</button>
+    </span>
+    <button class="ic" id="pMin" aria-label="Collapse panel" aria-expanded="true">‹</button>
+  </header>
+  <div class="body">
+    <button class="b" id="bPlay" style="width:100%;margin-bottom:8px">▶ Play the scenario</button>
+    <div class="btns two" style="margin-top:0"><button class="b" id="bSound">Sound off</button><button class="b" id="bFull">Fullscreen</button></div>
+
+    <h3>Lights</h3>
+    <div id="lights"></div>
+    <div class="btns">
+      <button class="b" id="bOff">All off</button>
+      <button class="b" id="bRelight">Relight</button>
+      <button class="b" id="bReset">Reset</button>
+    </div>
+    <div class="btns two"><button class="b" id="tSmoke">Smoke</button><button class="b" id="bRiver">River: calm</button></div>
+
+    <h3>Light orb</h3>
+    <div class="orbline"><button class="b" id="bOrb">Light orb</button><span id="swatches" style="display:flex;gap:6px"></span></div>
+    <div class="row"><label for="sOrbI">Intensity</label><input id="sOrbI" type="range" min="0" max="2" step=".01"><span></span></div>
+    <div class="row"><label for="sOrbR">Reach</label><input id="sOrbR" type="range" min=".15" max=".8" step=".01"><span></span></div>
+    <div class="row"><label for="sOrbZ">Depth</label><input id="sOrbZ" type="range" min=".05" max="1" step=".01"><span></span></div>
+    <div class="row"><label for="sShad">Shadows</label><input id="sShad" type="range" min="0" max="1" step=".01"><span></span></div>
+
+    <h3>Weather</h3>
+    <div class="row"><label for="sRain">Rain</label><input id="sRain" type="range" min="0" max="1" step=".01"><span></span></div>
+    <div class="row"><label for="sFog">Fog</label><input id="sFog" type="range" min="0" max="1" step=".01"><span></span></div>
+    <div class="row"><label for="sWind">Wind</label><input id="sWind" type="range" min="0" max="1" step=".01"><span></span></div>
+    <div class="row"><label for="sNight">Darkness</label><input id="sNight" type="range" min="0" max="1" step=".01"><span></span></div>
+    <div class="btns two"><button class="b" id="tBolt">⚡ Lightning</button><button class="b" id="tAuto">Auto camera</button></div>
+
+    <h3>Camera</h3>
+    <div class="seg" role="group" aria-label="Camera look" style="grid-template-columns:repeat(4,1fr)"><button data-cam="0">None</button><button data-cam="1">Photo</button><button data-cam="2">CCTV</button><button data-cam="3">Film</button></div>
+    <div class="row" style="margin-top:6px"><label for="sPar">Parallax</label><input id="sPar" type="range" min="0" max="1" step=".01"><span></span></div>
+    <div class="chips"><button class="b" id="tHs">Hotspots</button><button class="b" id="tDepth">Depth map</button></div>
+    <p class="hint">Click a light's dot to switch it. Move the mouse (or tilt your phone) to look from the left or right. Drag the orb, or click the photo to send it there; scroll to move it in depth. Drag this header to dock the panel on the other side.</p>
+  </div>
+</section>
+<div id="dropL"></div><div id="dropR"></div>
+
+<div id="rotate" role="dialog" aria-label="Rotate your phone"><div class="ph"></div><b>Turn your phone sideways</b><span>Yurt Steppe is made for landscape.</span><button class="b" id="rotGo">Continue</button></div>
+<div id="grain"></div>
+<div id="loading"><div id="ltext">ЖҮКТЕЛУДЕ…</div><div class="barx"><i id="lbar"></i></div></div>
+
+<script>
+(() => {
+"use strict";
+// ---------- scene config (pixel coords in a 1280x720 frame) ----------
+const W0 = 1280, H0 = 720;
+const SCENE = {
+  plate: 'plate.jpg', depth: 'depth.png',
+  chimney: [567, 214],
+  door: [600, 380, 682, 496],
+  doorSpill: [641, 502],
+  river: [[0,450],[120,440],[250,418],[340,398],[455,398],[455,420],[380,440],[300,458],[255,470],[235,495],[228,522],[250,560],[300,592],[335,622],[322,652],[272,682],[200,702],[140,720],[0,720]],
+  puddles: [[650,598,95,22],[852,512,32,7],[395,486,22,5],[1005,522,28,6],[860,635,62,20],[592,560,40,8],[935,700,70,14]],
+  warm: [[455,250,825,505],[585,490,700,535],[590,575,725,620]],
+  hotspots: [
+    {id:'door', x:641, y:432, t:'Киіз үй', act:'door'},
+    {id:'chim', x:567, y:206, t:'Мұржа', act:'smoke'},
+    {id:'sky',  x:300, y:120, t:'Аспан', act:'bolt'},
+    {id:'cloud',x:760, y:70,  t:'Бұлт', act:'rain'},
+    {id:'tree', x:1000,y:190, t:'Ағаш', act:'wind'},
+    {id:'horse',x:1080,y:425, t:'Жылқы', act:'horse'},
+    {id:'river',x:120, y:600, t:'Өзен', act:'flow'},
+  ]
+};
+const MAXL = 6;
+
+const S = { flow:.3, flowT:0, rain:.55, wind:.35, fog:.3, night:.18, fire:1, door:0, doorT:0, smoke:1, smokeT:1,
+  par:.55, view:0, auto:true, hs:true, depth:0, camMode:1, flowGoal:.3, flash:0, lamps:[], placing:false,
+  orb:{ on:true, u:.27, v:.53, z:.18, i:1.28, r:.6, sh:.87, color:'#ffc58a', w:0 },
+  ui:{ side:'L', size:1, min:false } };
+
+const $ = id => document.getElementById(id);
+const cv = $('gl'), wrap = $('wrap');
+const gl = cv.getContext('webgl2', {antialias:false, premultipliedAlpha:false});
+const setLoad = (t, f) => { $('ltext').textContent = t; if (f != null) $('lbar').style.width = (f*100).toFixed(0)+'%'; };
+if (!gl) { setLoad('Бұл браузер WebGL2 қолдамайды'); return; }
+
+// ---------- shaders ----------
+const VS = `#version 300 es
+in vec2 a; out vec2 vUv;
+void main(){ vUv = vec2(a.x*.5+.5, .5-a.y*.5); gl_Position = vec4(a,0.,1.); }`;
+
+const FS = `#version 300 es
+precision highp float;
+in vec2 vUv; out vec4 o;
+uniform sampler2D uImg, uDepth, uMask;
+uniform vec2 uRes, uMouse, uChim, uSpill;
+uniform vec4 uDoorR;
+uniform float uFT, uFlow;
+uniform float uT, uPar, uRain, uWind, uFog, uNight, uFire, uDoor, uSmoke, uFlash, uCam, uShowDepth;
+uniform int uNL; uniform vec4 uL[${MAXL}]; uniform vec3 uLC[${MAXL}];
+uniform vec4 uOrb; uniform vec3 uOrbC; uniform float uOrbOn, uOrbR, uShad; // light orb: xy scene uv, z depth (1 = near), w brightness
+uniform sampler2D uMask2, uDoorV, uHorseV, uTreeB, uTreeW, uRivC, uRivF, uSkyV, uRainV, uWetI, uFlashI, uBoltI, uFireOff;
+uniform float uFireOffOn;
+uniform vec4 uRDoor, uRHorse, uRTreeB, uRTreeW, uRRiv, uRRivF, uRSky;
+uniform float uRainAmt;
+uniform float uWDoor, uWHorse, uWTree, uStrong, uWRiv, uFast, uWSky, uHeavy, uRainVOn, uWetOn, uFlashOn, uBoltB, uBoltX, uDoorVid;
+const vec3 GAIN = vec3(.893,.908,.927); // generated clips are a touch brighter than the plate
+vec3 vid(sampler2D s, vec4 r, vec2 p){ return texture(s, (p - r.xy)/(r.zw - r.xy)).rgb * GAIN; }
+const float AR = 16./9.; const float FOCUS = .45;
+
+float h1(float n){ return fract(sin(n)*43758.5453); }
+float h2(vec2 p){ p = fract(p*vec2(123.34,456.21)); p += dot(p, p+45.32); return fract(p.x*p.y); }
+float vn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
+  return mix(mix(h2(i),h2(i+vec2(1,0)),f.x), mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x), f.y); }
+float fbm(vec2 p){ float s=0., a=.5; for(int i=0;i<5;i++){ s+=a*vn(p); p=p*2.03+vec2(1.7,9.2); a*=.5; } return s; }
+float D(vec2 uv){ return texture(uDepth, uv).r; }
+
+// one rain layer: columns of falling streaks, y-down
+float rainL(vec2 uv, float cols, float rows, float L, float spd, float wid, float seed){
+  uv.x -= uv.y * (.06 + uWind*.32); // slants top-left -> bottom-right
+  float cx = uv.x*AR*cols; float col = floor(cx); float fx = fract(cx)-.5;
+  float r = h1(col*13.7 + seed);
+  float g = uv.y*rows - uT*spd*rows*(.85+.3*r) + r*17.;
+  float cell = floor(g), f = fract(g);
+  float r2 = h2(vec2(col, cell) + seed);
+  float on = step(1. - (.08 + uRain*.55), r2);
+  float dx = abs(fx - (r2-.5)*.5);
+  float u = f/L;
+  float s = smoothstep(wid, 0., dx) * step(f, L) * smoothstep(0., .35, u) * smoothstep(1., .7, u);
+  return s * on * (.25 + .75*h1(r2*91.7 + cell));
+}
+// expanding ring ripples, returns (dx,dy,ring)
+vec3 ripples(vec2 uv, float sc, float seed){
+  vec2 q = vec2(uv.x*AR, uv.y*2.6) * sc;
+  vec2 id = floor(q), f = fract(q);
+  float r = h2(id + seed);
+  vec2 c = vec2(h2(id+seed+3.1), h2(id+seed+7.7))*.6+.2;
+  float ph = fract(uT*(.7+r*.6) + r);
+  float d = length(f-c);
+  float ring = exp(-pow((d - ph*.42)*26., 2.)) * (1.-ph) * step(r, .25 + uRain*.75);
+  vec2 n = (f-c)/max(d,1e-3);
+  return vec3(n*ring, ring);
+}
+// which way each surface faces: built on the CPU from depth plus shape proxies (yurt wall and dome),
+// stored in the depth texture's g/b; the photo's own shading adds the fine relief (felt, bark, grass)
+vec3 normalAt(vec2 p){
+  vec2 t = texture(uDepth, p).gb*2. - 1.;
+  vec2 e = 1.2/vec2(1280., 720.);
+  float lx = dot(texture(uImg, p + vec2(e.x, 0.)).rgb - texture(uImg, p - vec2(e.x, 0.)).rgb, vec3(.33));
+  float ly = dot(texture(uImg, p + vec2(0., e.y)).rgb - texture(uImg, p - vec2(0., e.y)).rgb, vec3(.33));
+  t -= vec2(lx, ly) * .9;
+  return normalize(vec3(t, sqrt(max(.04, 1. - dot(t, t)))));
+}
+// screen-space shadow: march from the surface toward the orb through the depth map
+float orbShadow(vec2 p, float d){
+  vec3 P = vec3(p, d), L = uOrb.xyz; float occ = 0.;
+  for (int i = 1; i <= 16; i++){ vec3 q = mix(P, L, float(i)/17.);
+    float h = D(q.xy) - q.z;                 // > 0: something nearer than the ray stands in the way
+    occ = max(occ, smoothstep(.012, .045, h) * step(h, .3)); }
+  return 1. - occ*uShad;
+}
+vec3 pointLight(vec2 p, float d, vec3 n, vec3 lp, float r){
+  vec3 P = vec3(p.x*AR, p.y, d*.6), L = vec3(lp.x*AR, lp.y, lp.z*.6 + .02);
+  vec3 v = L - P; float dist = length(v);
+  float att = smoothstep(r, 0., dist) / (1. + pow(dist/(r*.25), 2.));
+  float lam = max(dot(n, v/dist), 0.)*.75 + .25;
+  return vec3(att*lam);
+}
+
+// the orb reaches much further than a lamp: a soft wide falloff, so it can relight the whole valley
+vec3 orbLight(vec2 p, float d, vec3 n, vec3 lp, float r){
+  vec3 P = vec3(p.x*AR, p.y, d*.6), L = vec3(lp.x*AR, lp.y, lp.z*.6 + .03);
+  vec3 v = L - P; float dist = length(v);
+  float att = smoothstep(r*1.6, 0., dist) / (1. + pow(dist/(r*.45), 2.));
+  return vec3(att * (max(dot(n, v/dist), 0.)*.92 + .08));
+}
+
+void main(){
+  float zoom = 1. - uPar*.075;
+  vec2 c = (vUv-.5)*zoom + .5;
+  vec2 off = uMouse * uPar * vec2(.05, .014);
+  // parallax by ray search through the depth map: step from the nearest depth to the farthest and take the
+  // first surface the view ray meets. The old fixed-point loop bounced between foreground and background at
+  // edges and drew things twice (two chimneys, a doubled yurt edge); this keeps the nearer one and only
+  // stretches the background a little where it is uncovered.
+  vec2 p = c + off*(-FOCUS);
+  if (uPar > .001){
+    float zPrev = 1.05; const int N = 32;
+    for (int i = 0; i <= N; i++){
+      float z = 1. - float(i)/float(N);
+      if (D(c + off*(z - FOCUS)) >= z){
+        float a = zPrev, b = z;                     // a: ray still in front, b: ray behind the surface
+        for (int j = 0; j < 6; j++){ float mz = (a + b)*.5; if (D(c + off*(mz - FOCUS)) >= mz) b = mz; else a = mz; }
+        p = c + off*(b - FOCUS); break;
+      }
+      zPrev = z;
+    }
+  } else p = c;
+
+  vec4 m = texture(uMask, p);   // r river, g puddle, b sway, a warm region
+  vec4 m2 = texture(uMask2, p); // video regions: r door, g horse, b tree, a flooded river
+  m.b *= 1. - m2.b*uWTree;      // the tree clip already moves
+  // wind sway (tree crown, reeds, grass)
+  float gust = .6 + .4*sin(uT*.9) * sin(uT*.37+1.);
+  // gust fronts racing across the valley with the wind
+  float gustF = fbm(vec2(c.x*2.2 - uT*(.08 + uWind*.9), c.y*3.5 + uT*.05));
+  gust *= .7 + uWind*1.6*smoothstep(.35, .7, gustF);
+  p.x += m.b * uWind * gust * (sin(uT*2.3 + p.y*40. + p.x*9.)*.0016 + (fbm(p*vec2(8.,14.)+uT*.8)-.5)*.004);
+  // river flow shimmer
+  vec2 fl = vec2(fbm(p*vec2(14.,40.) + vec2(uFT*.25, -uFT*.55)), fbm(p*vec2(14.,40.) + vec2(3.1-uFT*.2, 7.+uFT*.5))) - .5;
+  p += fl * vec2(.004,.006) * (.6 + uFlow*1.6) * m.r * (1. - .8*uWRiv);
+  // rain ripples on water
+  vec3 rp = ripples(p, 38., 1.) + ripples(p + .37, 61., 5.);
+  float wet = clamp(m.r*(1. - uFast*uWRiv) + m.g*(1. - m2.a*uFast*uWRiv), 0., 1.) * uRain; // no rain rings on rapids
+  p += rp.xy * .0025 * wet;
+  // drifting clouds (subtle warp in the far sky)
+  float d0 = D(p);
+  float sky = smoothstep(.12, .02, d0) * smoothstep(.56, .40, p.y);
+  p += (vec2(fbm(p*vec2(3.,6.) + vec2(uT*.03, 0.)), fbm(p*vec2(3.,6.)+vec2(5.,uT*.02))) - .5) * .012 * sky * (1. - uWSky);
+
+  vec3 img = texture(uImg, p).rgb;
+  float d = D(p);
+
+  // ---- photographic layers: wet plate for downpour, then the generated clips over their regions ----
+  img = mix(img, texture(uWetI, p).rgb, uHeavy * uWetOn * .85);
+  if (uWSky > .001) img = mix(img, vid(uSkyV, uRSky, p), smoothstep(.5, .42, p.y) * smoothstep(.22, .1, d) * uWSky);
+  if (uWRiv > .001){
+    // calm clip stays in the banks; the fast clip floods over them (its own motion mask)
+    float wC = m.r * (1. - uFast), wF = m.r * uFast; // fast water stays inside the banks
+    img = mix(img, vid(uRivC, uRRiv, p), wC * uWRiv);
+    img = mix(img, vid(uRivF, uRRivF, p), wF * uWRiv);
+  }
+  if (uWTree > .001) img = mix(img, mix(vid(uTreeB, uRTreeB, p), vid(uTreeW, uRTreeW, p), uStrong), m2.b * uWTree);
+  if (uWHorse > .001) img = mix(img, vid(uHorseV, uRHorse, p), m2.g * uWHorse);
+  if (uWDoor > .001) img = mix(img, vid(uDoorV, uRDoor, p), m2.r * uWDoor);
+
+  // ---- separate the warm (fire) light from the plate ----
+  float warmK = smoothstep(.04, .22, img.r - img.b) * smoothstep(.15, .45, img.r) * m.a;
+  float flick = .92 + .08*sin(uT*13.) * sin(uT*7.3+2.) + .05*(vn(vec2(uT*6.,1.))-.5);
+  float lumI = dot(img, vec3(.3,.59,.11));
+  vec3 unlit = vec3(lumI) * vec3(.8,.84,.93) * .62;          // the felt as it looks with no fire behind it
+  vec3 glow = img * (.2 + .8*uFire*flick);
+  vec3 col = mix(img, mix(unlit, glow, smoothstep(0., .6, uFire)), warmK);
+  if (uFireOffOn > .5){
+    // the fire's light is exactly what the plate has and the "fire out" photo lacks
+    vec3 fireL = max(texture(uImg, p).rgb - texture(uFireOff, p).rgb, 0.) * m.a;
+    col = img - fireL + fireL * uFire * flick;
+  }
+
+  // night grade
+  col *= mix(vec3(1.), vec3(.42,.5,.68), uNight);
+
+  vec3 n = normalAt(p);
+  vec3 warmC = vec3(1.,.55,.22);
+  // door open: interior glow + spill on the ground
+  vec2 dq = (p - uDoorR.xy) / (uDoorR.zw - uDoorR.xy);
+  float doorM = smoothstep(0.,.08,dq.x)*smoothstep(1.,.92,dq.x)*smoothstep(0.,.05,dq.y)*smoothstep(1.,.97,dq.y);
+  // interior: hot centre low down (the stove), darker edges, open door leaves at both sides
+  float ix = abs(dq.x - .5)*2.;
+  float hot = exp(-pow((dq.y - .78)*2.6, 2.)) * (1. - ix*ix*.7);
+  vec3 inside = mix(vec3(.30,.12,.05), vec3(1.,.66,.32), clamp(hot*1.15, 0., 1.));
+  inside *= .8 + .35*fbm(dq*vec2(4.,6.) + vec2(0., -uT*.9));
+  float leaf = smoothstep(.16, .2, dq.x) * smoothstep(.84, .8, dq.x);
+  inside = mix(img*.35*vec3(1.,.8,.6), inside, leaf);
+  col = mix(col, inside*flick*uFire, doorM * uDoor * (1. - uDoorVid));
+  // halo around the open door
+  vec2 dc = (p - (uDoorR.xy + uDoorR.zw)*.5) * vec2(AR, 1.);
+  col += vec3(1.,.55,.25) * exp(-dot(dc,dc)*260.) * .22 * uDoor * uFire * flick * (1. + uFog + uRain*.5) * (1. - .5*uDoorVid);
+  vec3 spill = pointLight(p, d, n, vec3(uSpill, texture(uDepth,uSpill).r + .03), .22) * uDoor * uFire * flick;
+  col += (img * warmC * spill * 3.2 + warmC * spill * .05) * (1. - .55*uDoorVid);
+
+  // user lamps
+  for (int i=0;i<${MAXL};i++){ if (i>=uNL) break;
+    vec4 l = uL[i];
+    vec3 li = pointLight(p, d, n, l.xyz, .18) * l.w;
+    col += img * uLC[i] * li * 3. ;
+    float rr = length((p - l.xy)*vec2(AR,1.));
+    float occl = smoothstep(l.z + .06, l.z + .02, d);
+    col += uLC[i] * l.w * (exp(-rr*rr*9000.)*1.4 + exp(-rr*rr*300.)*.25 + uFog*exp(-rr*rr*40.)*.12) * occl;
+  }
+  // wet sheen on water from the sky + ripple highlights
+  col += vec3(.55,.6,.68) * rp.z * wet * .22;
+
+  // ---- light orb: relights every surface it faces, by distance in depth ----
+  vec2 oc = uOrb.xy - off*(uOrb.z - FOCUS);            // where the orb sits on screen (its own parallax)
+  if (uOrbOn > .001){
+    vec3 li = orbLight(p, d, n, uOrb.xyz, uOrbR) * uOrb.w * uOrbOn * orbShadow(p, d) * smoothstep(.03, .12, d); // the far sky is not lit by it
+    col += uOrbC * li * (img*2.2 + .03);
+    // a long reflection under it on water, puddles and the rain-wet ground
+    float wetS = clamp(m.r + m.g + uRain*.4*smoothstep(.5, .75, p.y), 0., 1.);
+    float dx = (c.x - oc.x)*AR, below = c.y - oc.y;
+    float refl = exp(-dx*dx*700.) * smoothstep(.0, .06, below) * exp(-below*2.5) * (.6 + .4*rp.z);
+    col += uOrbC * refl * wetS * .4 * uOrb.w * uOrbOn;
+  }
+
+  // ---- chimney smoke ----
+  // the plume leans with the wind: straight up and slow when it is still, bent over and torn into streaks in a gale.
+  // It is drawn in its own frame (along / across the plume), so a sideways plume keeps its thickness.
+  if (uSmoke > .001){
+    vec2 q = (p - uChim) * vec2(AR, 1.);
+    if (dot(q, q) < .6){
+      float sw = smoothstep(.05, .85, uWind);
+      float g = .8 + .45*smoothstep(.35, .75, gustF);           // gusts push it over further
+      float th = mix(.1, 1.22, clamp(sw*g, 0., 1.)) + sin(uT*.35)*.05*(1. - sw);
+      vec2 dir = vec2(sin(th), -cos(th)), nrm = vec2(cos(th), sin(th));
+      float sA = dot(q, dir), t = dot(q, nrm);
+      t -= sA*sA*mix(1.4, .35, sw);                             // bends downwind as it rises
+      t += sin(sA*26. - uT*mix(1.6, 9., sw))*.004*sA*(.4 + sw); // flutter
+      // one continuous plume: soft gaussian body whose edge is eaten by slow billows (no hard noise threshold,
+      // so it never breaks into stripes), travelling along the plume and thinning out with distance
+      float w = .009 + sA*mix(.2, .3, sw);
+      float v = mix(.04, .16, sw*g);
+      float run = sA*mix(5., 3., sw) - uT*v*mix(5., 3., sw);
+      vec2 sp = vec2(t/(w + .012)*.8, run);
+      float n1 = fbm(sp*.9 + vec2(0., 3.1));
+      float n2 = fbm(sp*2.1 + vec2(7.3, n1*1.5));
+      float edge = t/(w*(.7 + .7*n1));
+      float body = exp(-edge*edge*1.5);
+      float len = mix(.36, .48, sw);
+      float along = smoothstep(0., .008, sA) * exp(-sA/len*1.6) * (1. - smoothstep(len*.8, len*1.5, sA));
+      float dens = body * along * (.55 + .75*n2) * mix(1.5, 1., sw);
+      dens *= step(d, texture(uDepth, uChim).r + .05) * uSmoke;
+      vec3 sc = mix(vec3(.5,.52,.56), vec3(.74,.76,.8), clamp(n2*1.2 - .1, 0., 1.));
+      sc = mix(sc, vec3(.85,.66,.5), smoothstep(.025, 0., sA)*.2*uFire);
+      sc *= mix(1., .5, uNight);
+      col = mix(col, sc, clamp(dens, 0., .8));
+    }
+  }
+
+  // ---- mist / fog ----
+  float fz = pow(1. - d, 1.6);
+  float band = smoothstep(.32, .5, p.y) * smoothstep(.75, .52, p.y);
+  float fn = fbm(p*vec2(4., 12.) + vec2(uT*.02 + uWind*uT*.03, 0.));
+  float fogA = clamp(uFog * (fz*.55 + band*.5*fn) + uRain*fz*.12, 0., .85);
+  vec3 fogC = mix(vec3(.6,.64,.7), vec3(.25,.3,.4), uNight);
+  col = mix(col, fogC, fogA);
+  // wind-blown spray / mist streaming sideways
+  float streak = fbm(vec2(p.x*1.6 - uT*(.15 + uWind*1.1), p.y*9. + sin(p.x*4. + uT)*.3));
+  col = mix(col, fogC*1.05, uWind*uWind*(.12 + uRain*.18) * smoothstep(.45, .8, streak) * smoothstep(.25, .55, p.y) * (1. - d*.6));
+
+  // the orb itself: hidden behind anything nearer than it, haloed by fog and rain
+  if (uOrbOn > .001){
+    vec2 q = (c - oc)*vec2(AR, 1.); float r = length(q);
+    float rs = .009 + .02*uOrb.z;
+    float occl = smoothstep(uOrb.z + .05, uOrb.z + .01, d);
+    float core = smoothstep(rs, rs*.5, r);
+    float halo = exp(-r*r/(rs*rs*5.))*.6 + exp(-r*r/(rs*rs*36.))*.16;
+    col += uOrbC * uOrb.w * uOrbOn * (halo*occl + (uFog + uRain*.4)*exp(-r*r*14.)*.14);
+    col = mix(col, mix(uOrbC, vec3(1.), .7), core * occl * uOrbOn);
+  }
+
+  // ---- rain (layers occluded by depth, with their own parallax) ----
+  if (uRain > .001){
+    float rl = 0.;
+    vec2 u;
+    float nearK = 1. - .85*uRainVOn;   // the filmed rain takes over the drops close to the lens
+    u = vUv - off*(.95-FOCUS)*.9; rl += rainL(u, 26., 1.6, .32, 1.9, .035, 1.) * step(d, .95) * 1.0 * nearK;
+    u = vUv - off*(.70-FOCUS)*.9; rl += rainL(u, 55., 3.0, .3, 1.5, .045, 2.) * step(d, .70) * .75 * nearK;
+    u = vUv - off*(.45-FOCUS)*.9; rl += rainL(u, 110., 5., .4, 1.2, .08, 3.) * step(d, .45) * .55;
+    u = vUv - off*(.20-FOCUS)*.9; rl += rainL(u, 220., 9., .35, 1., .1, 4.) * step(d, .20) * .38;
+    vec3 rc = mix(vec3(.75,.8,.88), vec3(.5,.55,.65), uNight);
+    float bgL = dot(col, vec3(.3,.59,.11));
+    float sheet = .55 + .9*smoothstep(.4, .75, gustF)*uWind;     // denser sheets of rain ride the gusts
+    col += rc * rl * (.12 + uRain*.16) * sheet * (1.2 - bgL);
+    // splashes on the ground
+    vec2 sq = vec2(p.x*AR, p.y*3.) * 70.;
+    vec2 sid = floor(sq); vec2 sf = fract(sq);
+    float sr = h2(sid+9.);
+    float sph = fract(uT*2.2 + sr*7.);
+    float sp = smoothstep(.16, 0., length(sf - vec2(h2(sid+1.), .5))) * step(sph, .12) * (1.-sph/.12) * step(sr, uRain*.5);
+    col += vec3(.7,.75,.8) * sp * .25 * smoothstep(.5, .6, p.y) * (1.-m.r);
+    // filmed downpour layer (white streaks on black), close to the lens
+    if (uRainVOn > .5 && uRainAmt > .001){
+      // filmed rain, two depths: close to the lens and further out (smaller, dimmer, hidden behind near things)
+      vec2 r1 = vUv - off*(.9-FOCUS)*.9;  r1.x -= (r1.y - .5) * uWind * .35;
+      vec2 r2 = (vUv - off*(.4-FOCUS)*.9) * 1.7 + vec2(.31, .17); r2.x -= (r2.y - .5) * uWind * .35;
+      float v1 = texture(uRainV, r1).r, v2 = texture(uRainV, fract(r2)).r * step(d, .45);
+      col += rc * (v1*1.6 + v2*.8) * uRainAmt * sheet * (1.25 - bgL);
+    }
+  }
+
+  // lightning
+  if (uFlash > .001){
+    if (uBoltB < .5 && uFlashOn > .5){
+      // photographed lightning frame: the whole valley lit, with its own bolt
+      col = mix(col, texture(uFlashI, p).rgb * 1.12, clamp(uFlash*1.15, 0., 1.));
+    } else {
+      col += uFlash * (img*.6 + vec3(.35,.4,.5)*(sky*1.5 + .15));
+      vec2 bu = vec2((p.x - uBoltX)/.5 + .5, p.y/.52);
+      if (uFlashOn > .5 && bu.x > 0. && bu.x < 1. && bu.y < 1.){ vec3 b = texture(uBoltI, bu).rgb; col += b*b*1.8 * min(1., uFlash*2.) * smoothstep(.2, .08, d); }
+    }
+  }
+
+  // ---- camera / sensor look ----
+  if (uCam > .5 && uCam < 1.5){
+    // photo: soft vignette, a gentle S-curve and fine grain
+    vec2 vq = vUv - .5; col *= 1. - dot(vq,vq)*.42;
+    vec3 cc = clamp(col, 0., 1.); col = mix(col, cc*cc*(3.-2.*cc), .3);
+    col += (h2(vUv*uRes + fract(uT*7.)*91.) - .5) * .02;
+  }
+  if (uCam > 1.5){
+    float lum = dot(col, vec3(.299,.587,.114));
+    col = mix(vec3(lum), col, .86);
+    float gr = h2(vUv*uRes + fract(uT*7.)*91.) - .5;
+    col += gr * (.035 + uNight*.03);
+    vec2 vq = vUv - .5;
+    col *= 1. - dot(vq,vq)*.55;
+    col *= .985 + .015*sin(vUv.y*uRes.y*1.7);
+  }
+  if (uCam > 2.5){
+    // film: what a good camera and film stock do, nothing more. A soft filmic tone curve that rolls off the
+    // highlights, a slight warm/cool split, gentle glow round the lights, very fine grain, a light vignette.
+    vec3 x = max(col, 0.) * 1.08;
+    col = (x*(2.51*x + .03)) / (x*(2.43*x + .59) + .14);          // ACES-style shoulder
+    float L = dot(col, vec3(.299,.587,.114));
+    col *= mix(vec3(.97,1.,1.03), vec3(1.03,1.,.97), smoothstep(.15, .6, L));
+    col += max(col - .7, 0.) * vec3(1.,.8,.65) * .25;
+    vec2 vq = vUv - .5; col *= 1. - dot(vq, vq)*.5;
+    col += (h2(vUv*uRes + fract(uT*24.)*91.) - .5) * .022 * (1. - L*.6);
+  }
+  if (uShowDepth > .5) col = uShowDepth > 1.5 ? normalAt(c)*.5 + .5 : vec3(texture(uDepth, vUv).r);
+  o = vec4(clamp(col, 0., 1.), 1.);
+}`;
+
+function sh(type, src){ const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; }
+const prog = gl.createProgram();
+gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS));
+gl.linkProgram(prog);
+if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
+gl.useProgram(prog);
+const vb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vb);
+gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1,1,-1,-1,1,1,1]), gl.STATIC_DRAW);
+const aLoc = gl.getAttribLocation(prog, 'a'); gl.enableVertexAttribArray(aLoc); gl.vertexAttribPointer(aLoc, 2, gl.FLOAT, false, 0, 0);
+const U = {}; ['uShad','uOrb','uOrbC','uOrbOn','uOrbR','uFireOff','uFireOffOn','uRainAmt','uRRivF','uMask2','uDoorV','uHorseV','uTreeB','uTreeW','uRivC','uRivF','uSkyV','uRainV','uWetI','uFlashI','uBoltI','uRDoor','uRHorse','uRTreeB','uRTreeW','uRRiv','uRSky','uWDoor','uWHorse','uWTree','uStrong','uWRiv','uFast','uWSky','uHeavy','uRainVOn','uWetOn','uFlashOn','uBoltB','uBoltX','uDoorVid','uFT','uFlow','uImg','uDepth','uMask','uRes','uMouse','uChim','uSpill','uDoorR','uT','uPar','uRain','uWind','uFog','uNight','uFire','uDoor','uSmoke','uFlash','uCam','uShowDepth','uNL','uL','uLC']
+  .forEach(k => U[k] = gl.getUniformLocation(prog, k));
+
+function tex(unit, src){
+  const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src); return t;
+}
+const loadImg = src => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
+const mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+
+// ---------- masks ----------
+function buildMask(){
+  const layer = (draw, blur) => { const c = mk(W0, H0), x = c.getContext('2d'); x.filter = `blur(${blur}px)`; x.fillStyle = '#fff'; draw(x); return x.getImageData(0,0,W0,H0).data; };
+  const river = layer(x => { x.beginPath(); SCENE.river.forEach(([a,b],i) => i ? x.lineTo(a,b) : x.moveTo(a,b)); x.fill(); }, 5);
+  const pud = layer(x => SCENE.puddles.forEach(([a,b,rx,ry]) => { x.beginPath(); x.ellipse(a,b,rx,ry,0,0,7); x.fill(); }), 4);
+  const sway = layer(x => {
+    const g = x.createRadialGradient(1000,215,20,1000,215,215); g.addColorStop(0,'#fff'); g.addColorStop(1,'rgba(255,255,255,0)');
+    x.fillStyle = g; x.beginPath(); x.ellipse(1000,215,215,125,0,0,7); x.fill();
+    x.fillStyle = 'rgba(255,255,255,.9)'; x.beginPath(); x.ellipse(205,515,55,38,0,0,7); x.fill();
+    const gg = x.createLinearGradient(0,600,0,720); gg.addColorStop(0,'rgba(255,255,255,0)'); gg.addColorStop(1,'rgba(255,255,255,.55)');
+    x.fillStyle = gg; x.fillRect(330,600,950,120);
+  }, 8);
+  const warm = layer(x => SCENE.warm.forEach(([a,b,c2,d]) => x.fillRect(a,b,c2-a,d-b)), 10);
+  const out = new ImageData(W0, H0), o = out.data;
+  for (let i = 0; i < o.length; i += 4){ o[i] = river[i+3]; o[i+1] = pud[i+3]; o[i+2] = sway[i+3]; o[i+3] = warm[i+3]; }
+  return out; // ImageData uploads un-premultiplied, so r/g/b survive where a = 0
+}
+
+// ---------- surface normals ----------
+// depth alone leaves the yurt a flat grey disc, so its wall (a cylinder) and roof (a dome) get proxy shapes
+const YURT = { cx:640, R:183, top:250, eave:372, base:498 };
+function buildNormals(depthC){
+  const w = W0, h = H0, raw = depthC.getContext('2d').getImageData(0, 0, w, h).data;
+  const blur = px => { const c = mk(w, h), x = c.getContext('2d'); x.filter = `blur(${px}px)`; x.drawImage(depthC, 0, 0); const d = x.getImageData(0, 0, w, h).data, a = new Float32Array(w*h); for (let i = 0; i < w*h; i++) a[i] = d[i*4]/255; return a; };
+  const b5 = blur(4), b14 = blur(14), out = mk(w, h), ox = out.getContext('2d'), id = ox.createImageData(w, h), o = id.data;
+  const grad = (a, x, y) => { const xa = Math.max(0, x-2), xb = Math.min(w-1, x+2), ya = Math.max(0, y-2), yb = Math.min(h-1, y+2);
+    return [ .6*(a[y*w+xb] - a[y*w+xa])/((xb-xa)/w)/(16/9), .6*(a[yb*w+x] - a[ya*w+x])/((yb-ya)/h) ]; };
+  const clampV = (v, m) => { const l = Math.hypot(v[0], v[1]); return l > m ? [v[0]/l*m, v[1]/l*m] : v; };
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++){
+    const i = y*w + x, d = raw[i*4]/255;
+    const g1 = clampV(grad(b5, x, y), 2.2), g2 = clampV(grad(b14, x, y), 2.2);
+    let n = [-(g1[0] + .6*g2[0]), -(g1[1] + .6*g2[1]), 1];
+    // yurt proxy
+    const hw = y >= YURT.eave ? YURT.R : YURT.R*Math.sqrt(Math.max(.02, (y - YURT.top)/(YURT.eave - YURT.top)));
+    const ym = Math.min(1, Math.max(0, (d*255 - 42)/14)) * Math.min(1, Math.max(0, (hw + 4 - Math.abs(x - YURT.cx))/8))
+      * Math.min(1, Math.max(0, (YURT.base - y)/8)) * (y > YURT.top ? 1 : 0);
+    if (ym > 0){
+      let p;
+      if (y >= YURT.eave){ const nx = Math.max(-.97, Math.min(.97, (x - YURT.cx)/YURT.R)); p = [nx, 0, Math.sqrt(1 - nx*nx)]; }
+      else { const k = (y - YURT.top)/(YURT.eave - YURT.top), r = YURT.R*Math.sqrt(Math.max(.02, k)), nx = Math.max(-.97, Math.min(.97, (x - YURT.cx)/r));
+        const a = (75 - 50*k)*Math.PI/180; p = [nx*Math.cos(a), -Math.sin(a), Math.sqrt(1 - nx*nx)*Math.cos(a)]; }
+      const L = Math.hypot(...n); n = n.map((v, j) => v/L*(1 - ym) + p[j]*ym);
+    }
+    const L = Math.hypot(...n) || 1;
+    o[i*4] = raw[i*4]; o[i*4+1] = (n[0]/L*.5 + .5)*255; o[i*4+2] = (n[1]/L*.5 + .5)*255; o[i*4+3] = 255;
+  }
+  ox.putImageData(id, 0, 0); return out;
+}
+
+// ---------- depth ----------
+let depthArr = null, depthW = 0, depthH = 0;
+function postDepth(src){
+  // dilate near (bright) values a little so foreground edges hold, then soften
+  const w = src.width, h = src.height, x0 = src.getContext('2d').getImageData(0,0,w,h).data;
+  const a = new Uint8ClampedArray(w*h); for (let i=0;i<w*h;i++) a[i] = x0[i*4];
+  const b = new Uint8ClampedArray(w*h), R = 2;
+  for (let y=0;y<h;y++) for (let x=0;x<w;x++){ let m = 0;
+    for (let dy=-R;dy<=R;dy++){ const yy = Math.min(h-1,Math.max(0,y+dy));
+      for (let dx=-R;dx<=R;dx++){ const xx = Math.min(w-1,Math.max(0,x+dx)); const v = a[yy*w+xx]; if (v>m) m=v; } }
+    b[y*w+x] = m; }
+  const c = mk(w,h), cx = c.getContext('2d'), id = cx.createImageData(w,h);
+  for (let i=0;i<w*h;i++){ id.data[i*4]=id.data[i*4+1]=id.data[i*4+2]=b[i]; id.data[i*4+3]=255; }
+  cx.putImageData(id,0,0);
+  const c2 = mk(w,h), c2x = c2.getContext('2d'); c2x.filter = 'blur(2px)'; c2x.drawImage(c,0,0);
+  return c2;
+}
+async function aiDepth(img){
+  setLoad('AI ТЕРЕҢДІК МОДЕЛІ ЖҮКТЕЛУДЕ…', 0);
+  const T = await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.5.1');
+  const opts = { progress_callback: p => { if (p.status === 'progress' && p.file && p.file.endsWith('.onnx')) setLoad('AI МОДЕЛЬ ' + p.progress.toFixed(0) + '%', p.progress/100); } };
+  let pipe;
+  try { pipe = await T.pipeline('depth-estimation', 'onnx-community/depth-anything-v2-small', { ...opts, device: navigator.gpu ? 'webgpu' : 'wasm' }); }
+  catch (e) { console.warn('webgpu failed, wasm', e); pipe = await T.pipeline('depth-estimation', 'onnx-community/depth-anything-v2-small', { ...opts, device: 'wasm' }); }
+  setLoad('ТЕРЕҢДІК ЕСЕПТЕЛУДЕ…', 1);
+  const small = mk(W0, H0); small.getContext('2d').drawImage(img, 0, 0, W0, H0);
+  const out = await pipe(small.toDataURL('image/jpeg', .92));
+  const r = out.depth, c = mk(r.width, r.height), cx = c.getContext('2d'), id = cx.createImageData(r.width, r.height);
+  // normalise to full 0..255 range
+  let lo = 255, hi = 0; for (const v of r.data){ if (v<lo) lo=v; if (v>hi) hi=v; }
+  for (let i=0;i<r.width*r.height;i++){ const v = (r.data[i*r.channels]-lo)/(hi-lo||1)*255; id.data[i*4]=id.data[i*4+1]=id.data[i*4+2]=v; id.data[i*4+3]=255; }
+  cx.putImageData(id,0,0);
+  const fit = mk(W0, H0); fit.getContext('2d').drawImage(c, 0, 0, W0, H0);
+  window.__rawDepth = fit;
+  return fit;
+}
+function gradientDepth(){ const c = mk(W0,H0), x = c.getContext('2d'), g = x.createLinearGradient(0,0,0,H0);
+  g.addColorStop(0,'#000'); g.addColorStop(.5,'#0a0a0a'); g.addColorStop(1,'#fff'); x.fillStyle = g; x.fillRect(0,0,W0,H0); return c; }
+
+// ---------- lamps / hotspots UI ----------
+const hsBox = $('hotspots');
+const depthAt = (u, v) => { if (!depthArr) return .5; const x = Math.min(depthW-1, Math.max(0, Math.round(u*(depthW-1)))), y = Math.min(depthH-1, Math.max(0, Math.round(v*(depthH-1)))); return depthArr[y*depthW+x]/255; };
+let mouse = [0,0], mouseT = [0,0], lastInput = -1e9;
+// where the camera looks from: the view-angle slider plus a little of the pointer, sideways up to ±1
+const camX = () => Math.max(-1, Math.min(1, S.view + mouse[0]));
+const camZoom = () => 1 - S.par*.075, camOff = () => [camX()*S.par*.05, mouse[1]*S.par*.014];
+function project(u, v){ // scene uv -> screen uv (inverse parallax)
+  const zoom = camZoom(), off = camOff(), d = depthAt(u, v) - .45;
+  return [ (u - off[0]*d - .5)/zoom + .5, (v - off[1]*d - .5)/zoom + .5 ];
+}
+function unproject(sx, sy){ const zoom = camZoom(), off = camOff();
+  const c = [(sx-.5)*zoom+.5, (sy-.5)*zoom+.5]; let p = c.slice();
+  for (let i=0;i<5;i++){ const d = depthAt(p[0],p[1]) - .45; p = [c[0]+off[0]*d, c[1]+off[1]*d]; } return p; }
+
+const RAIN_STEPS = [[.25,'Сіркіреу'],[.55,'Орташа жаңбыр'],[1,'Нөсер'],[0,'Жаңбыр тоқтады']];
+const WIND_STEPS = [[.35,'Жай жел'],[.85,'Қатты жел'],[.05,'Тымық']];
+const FLOW_STEPS = [[.3,'Жай ағыс'],[.9,'Қатты ағыс']];
+const label = {
+  door: () => S.fire < .05 ? 'От сөнген' : S.doorT > .5 ? 'Есік ашық' : 'Есік жабық',
+  smoke: () => S.smokeT > .5 ? 'Түтін шығып тұр' : 'Түтін жоқ',
+  bolt: () => 'Найзағай ойнату',
+  horse: () => 'Шөп жеп, пысқырады',
+  rain: () => (RAIN_STEPS.find(r => Math.abs(r[0]-S.rain) < .02) || [0, 'Жаңбыр ' + Math.round(S.rain*100) + '%'])[1],
+  flow: () => S.flowGoal > .6 ? 'Қатты ағыс' : 'Жай ағыс',
+  wind: () => (WIND_STEPS.find(r => Math.abs(r[0]-S.wind) < .02) || [0, 'Жел ' + Math.round(S.wind*100) + '%'])[1],
+};
+const actions = {
+  door(){ if (S.fire < .05){ S.fire = 1; setDoor(0); } else if (S.doorT < .5) setDoor(1); else { setDoor(0); S.fire = 0; } syncUI(); },
+  horse(){ const film = horseGo(); if (!film && V.horsePlaying) return;
+    playOnce(SND.snort, .9, film ? 1.7 : 0); if (Math.random() < .5) playOnce(SND.steps, .55, film ? 3 : .8); },
+  smoke(){ S.smokeT = S.smokeT > .5 ? 0 : 1; syncUI(); },
+  bolt(){ lightning(); },
+  rain(){ const i = RAIN_STEPS.findIndex(r => Math.abs(r[0]-S.rain) < .02); S.rain = RAIN_STEPS[(i+1) % RAIN_STEPS.length][0]; syncUI(); },
+  flow(){ setRiver(S.flowGoal > .6 ? .3 : .9); },
+  wind(){ const i = WIND_STEPS.findIndex(r => Math.abs(r[0]-S.wind) < .02); S.wind = WIND_STEPS[(i+1) % WIND_STEPS.length][0]; syncUI(); },
+};
+const hsEls = SCENE.hotspots.map(h => {
+  const b = document.createElement('button'); b.className = 'hs'; b.setAttribute('aria-label', h.t);
+  b.innerHTML = `<span class="tip"><b>${h.t}</b><span></span></span>`;
+  b.addEventListener('click', e => { e.stopPropagation(); actions[h.act](); b.querySelector('.tip span').textContent = label[h.act](); b.classList.add('show'); clearTimeout(b._t); b._t = setTimeout(() => b.classList.remove('show'), 1600); });
+  b.addEventListener('mouseenter', () => b.querySelector('.tip span').textContent = label[h.act]());
+  hsBox.appendChild(b); return [h, b];
+});
+function placeHotspots(){
+  for (const [h, b] of hsEls){ const [x, y] = project(h.x/W0, h.y/H0); b.style.left = (x*100)+'%'; b.style.top = (y*100)+'%'; }
+}
+
+const PALETTE = ['#ffb066','#ffd9a0','#7fd4ff','#ff6fa8','#9dff8a','#ffffff'];
+const ORB_COLORS = ['#ffc58a','#ffffff','#5b8cff','#ff3b5c'];
+const ORB0 = { on:true, u:.27, v:.53, z:.18, i:1.28, r:.6, sh:.87, color:'#ffc58a' }; // where the orb starts: over the river bend
+const hex = h => [1,3,5].map(i => parseInt(h.slice(i,i+2),16)/255);
+const fill = el => el.style.setProperty('--v', ((el.value - el.min)/(el.max - el.min)*100) + '%');
+
+// ---------- light sources list ----------
+// the yurt's own lights first, then the lamps the viewer placed
+function lightList(){
+  return [
+    { name:'Stove fire', color:'#ff9a3c', max:1.5, get:() => S.fire, set:v => S.fire = v },
+    { name:'Door', color:'#ffb35c', max:1, get:() => S.doorT, set:v => { const was = S.doorT > .5; S.doorT = v; if (was !== v > .5) playOnce(SND.door, .8); if (v > .05 && S.fire < .05) S.fire = 1; } },
+    ...S.lamps.map((l, i) => ({ name:'Lamp ' + (i+1), color:l.color, max:2, lamp:l, get:() => l.i, set:v => l.i = v })),
+  ];
+}
+let LROWS = [];
+function renderLights(){
+  const box = $('lights'); box.innerHTML = ''; LROWS = [];
+  lightList().forEach(L => {
+    const r = document.createElement('div'); r.className = 'lrow';
+    r.innerHTML = `<button class="dot" aria-label="${L.name}: switch on or off"></button><label>${L.name}</label><input type="range" min="0" max="${L.max}" step=".01" aria-label="${L.name} brightness"><span>${L.lamp ? '<button class="x" aria-label="Remove lamp">✕</button>' : ''}</span>`;
+    const dot = r.querySelector('.dot'), sl = r.querySelector('input');
+    dot.style.background = L.color;
+    let last = L.get() || L.max*.66;
+    dot.onclick = () => { const v = L.get(); if (v > .02){ last = v; L.set(0); } else L.set(Math.max(last, .3)); syncUI(); };
+    if (L.lamp){ // colour picker hides behind the lamp's dot; a long press / right click opens it
+      const ci = document.createElement('input'); ci.type = 'color'; ci.value = L.lamp.color; ci.setAttribute('aria-label', L.name + ' colour');
+      ci.oninput = () => { L.lamp.color = ci.value; dot.style.background = ci.value; };
+      dot.oncontextmenu = e => { e.preventDefault(); ci.click(); }; dot.appendChild(ci); ci.style.pointerEvents = 'none';
+      r.querySelector('.x').onclick = () => { S.lamps.splice(S.lamps.indexOf(L.lamp), 1); renderLights(); syncUI(); };
+    }
+    sl.oninput = () => { L.set(+sl.value); syncUI(); };
+    box.appendChild(r); LROWS.push([L, sl, dot]);
+  });
+}
+function syncLights(){
+  for (const [L, sl, dot] of LROWS){ const v = L.get(); if (document.activeElement !== sl) sl.value = v; fill(sl);
+    dot.classList.toggle('off', v < .02); dot.style.boxShadow = v < .02 ? 'none' : `0 0 ${4 + v*6}px ${L.color}`; }
+  $('pSub').textContent = `1 photo · ${LROWS.length} lights` + (S.orb.on ? ' · orb' : '');
+}
+
+// ---------- tweens: lights going out (or coming back) one by one ----------
+const TW = [];
+const ease = f => f*f*(3 - 2*f);
+function tween(get, set, to, dur, delay){ TW.push({ get, set, to, dur, at: performance.now() + delay, from: null }); }
+function runTweens(now){
+  if (!TW.length) return;
+  for (let i = TW.length - 1; i >= 0; i--){ const t = TW[i]; if (now < t.at) continue;
+    if (t.from == null) t.from = t.get();
+    const f = Math.min(1, (now - t.at)/t.dur); t.set(t.from + (t.to - t.from)*ease(f)); if (f >= 1) TW.splice(i, 1); }
+  syncUI();
+}
+let saved = null;
+function allOff(){
+  TW.length = 0; const ls = lightList();
+  if (!saved || ls.some(L => L.get() > .02)) saved = { night: S.night, v: ls.map(L => L.get()) };
+  ls.slice().reverse().forEach((L, k) => { if (L.get() > .02) tween(L.get, L.set, 0, 350, k*550); });
+  tween(() => S.night, v => S.night = v, Math.max(.72, S.night), 2200, 200);
+}
+function relight(){
+  TW.length = 0; const ls = lightList(), sv = saved || { night: .18, v: ls.map(L => L.max*.66) };
+  ls.forEach((L, k) => tween(L.get, L.set, saved ? (sv.v[k] ?? L.max*.66) : (k === 1 ? 0 : L.max*.66), 450, 300 + k*600));
+  tween(() => S.night, v => S.night = v, sv.night, 1800, 0);
+}
+function resetAll(){
+  TW.length = 0; saved = null;
+  Object.assign(S, { flow:.3, flowGoal:.3, rain:.55, wind:.35, fog:.3, night:.18, fire:1, doorT:0, smokeT:1, par:.55, view:0, auto:true, lamps:[], camMode:1 });
+  Object.assign(S.orb, ORB0);
+  renderLights(); renderSwatches(); syncUI();
+}
+
+// ---------- light orb ----------
+function renderSwatches(){
+  const box = $('swatches'); box.innerHTML = '';
+  ORB_COLORS.forEach(c => { const b = document.createElement('button'); b.className = 'sw' + (c === S.orb.color ? ' on' : ''); b.style.background = c;
+    b.setAttribute('aria-label', 'Orb colour ' + c);
+    b.onclick = () => { S.orb.color = c; if (!S.orb.on) S.orb.on = true; renderSwatches(); syncUI(); }; box.appendChild(b); });
+}
+function orbScreen(){ const z = camZoom(), o = camOff(), b = Math.sin(performance.now()/1000*1.3)*.004;
+  return [ (S.orb.u - o[0]*(S.orb.z - .45) - .5)/z + .5, (S.orb.v + b - o[1]*(S.orb.z - .45) - .5)/z + .5 ]; }
+function orbTo(sx, sy){ const z = camZoom(), o = camOff();
+  S.orb.u = Math.min(.99, Math.max(.01, (sx - .5)*z + .5 + o[0]*(S.orb.z - .45)));
+  S.orb.v = Math.min(.99, Math.max(.01, (sy - .5)*z + .5 + o[1]*(S.orb.z - .45)));
+  // dragged onto something nearer than itself, the orb comes forward to float just in front of it
+  const dHere = depthAt(S.orb.u, S.orb.v); if (dHere + .03 > S.orb.z){ S.orb.z = Math.min(1, dHere + .03); syncUI(); } }
+const orbH = $('orbH');
+orbH.addEventListener('pointerdown', e => { e.stopPropagation(); orbH.setPointerCapture(e.pointerId); orbH.classList.add('drag'); });
+orbH.addEventListener('pointermove', e => { if (!orbH.classList.contains('drag')) return; const r = cv.getBoundingClientRect();
+  orbTo((e.clientX - r.left)/r.width, (e.clientY - r.top)/r.height); lastInput = performance.now(); });
+const endDrag = () => orbH.classList.remove('drag');
+orbH.addEventListener('pointerup', endDrag); orbH.addEventListener('pointercancel', endDrag);
+const orbDepth = dz => { S.orb.z = Math.min(1, Math.max(.05, S.orb.z + dz)); syncUI(); };
+wrap.addEventListener('wheel', e => { if (!S.orb.on) return; e.preventDefault(); orbDepth(-e.deltaY*.0009); }, { passive:false });
+orbH.addEventListener('keydown', e => { const st = .01, m = { ArrowLeft:[-st,0], ArrowRight:[st,0], ArrowUp:[0,-st], ArrowDown:[0,st] }[e.key];
+  if (m){ e.preventDefault(); if (e.shiftKey) orbDepth(-m[1]*3); else { S.orb.u += m[0]; S.orb.v += m[1]; } }
+  else if (e.key === 'PageUp') orbDepth(.03); else if (e.key === 'PageDown') orbDepth(-.03); });
+
+// ---------- river ----------
+function setRiver(goal){ S.flowGoal = goal; syncUI(); }
+
+// ---------- the scenario: every effect, one after another ----------
+let PLAY = null;
+const cap = $('cap');
+const say = t => { cap.classList.remove('on'); setTimeout(() => { cap.textContent = t; if (t) cap.classList.add('on'); }, t ? 350 : 0); };
+const tw = (obj, k, to, ms, delay = 0) => tween(() => obj[k], v => obj[k] = v, to, ms, delay);
+function play(){
+  stopPlay(true); resetAll();
+  PLAY = []; const at = (sec, f) => PLAY.push(setTimeout(() => { f(); syncUI(); }, sec*1000));
+  Object.assign(S, { rain:.12, wind:.15, fog:.2, night:.25, auto:false, view:-.7, hs:false });
+  S.orb.on = false; S.orb.w = 0; S.smokeT = 0;
+  at(.2, () => { say('Dusk on the steppe'); tw(S, 'view', .7, 12000); });
+  at(4,  () => { say('Smoke rises from the yurt'); S.smokeT = 1; });
+  at(8,  () => { say('The wind picks up'); tw(S, 'wind', .75, 4000); });
+  at(12, () => { say('Rain sets in'); tw(S, 'rain', .6, 4000); tw(S, 'view', 0, 6000); });
+  at(16, () => { say('The door opens'); S.doorT = 1; playOnce(SND.door, .8); });
+  at(20, () => { say('The horse stirs'); actions.horse(); });
+  at(24, () => { say('Night falls'); tw(S, 'night', .72, 5000); tw(S, 'wind', .35, 5000); });
+  at(29, () => { say('A ball of light'); Object.assign(S.orb, { u:ORB0.u, v:ORB0.v, z:ORB0.z, i:0, on:true }); tw(S.orb, 'i', ORB0.i, 2500); });
+  at(33, () => { say('It drifts around the yurt'); tw(S.orb, 'u', .36, 4000); tw(S.orb, 'v', .62, 4000); tw(S.orb, 'z', .42, 4000);
+    tw(S.orb, 'u', .66, 5000, 4100); tw(S.orb, 'v', .6, 5000, 4100); tw(S.orb, 'u', .8, 4000, 9300); tw(S.orb, 'z', .3, 4000, 9300); });
+  at(47, () => { say('The river rises'); setRiver(.9); tw(S, 'view', -.6, 8000); });
+  at(55, () => { say('Downpour and thunder'); tw(S, 'rain', 1, 3000); tw(S, 'wind', .8, 3000); });
+  at(57.5, () => lightning()); at(60.5, () => lightning());
+  at(63, () => { say('Lights out, one by one'); allOff(); tw(S.orb, 'i', 0, 1200, 1800); });
+  at(70, () => { say('And back on'); relight(); tw(S.orb, 'i', ORB0.i, 1500, 2000); });
+  at(77, () => { say('The storm passes'); tw(S, 'rain', .3, 5000); tw(S, 'wind', .3, 5000); setRiver(.3);
+    tw(S.orb, 'u', ORB0.u, 5000); tw(S.orb, 'v', ORB0.v, 5000); tw(S.orb, 'z', ORB0.z, 5000); tw(S, 'view', 0, 5000); });
+  at(85, () => { say(''); stopPlay(true); S.auto = true; S.hs = true; });
+  syncUI();
+}
+function stopPlay(quiet){ if (PLAY){ PLAY.forEach(clearTimeout); PLAY = null; } if (!quiet){ TW.length = 0; say(''); S.auto = true; } syncUI(); }
+
+// ---------- controls ----------
+const sliders = { sRain:'rain', sWind:'wind', sFog:'fog', sNight:'night', sPar:'par' };
+const orbSliders = { sOrbI:'i', sOrbR:'r', sOrbZ:'z', sShad:'sh' };
+for (const [id, k] of Object.entries(sliders)){ const el = $(id); el.addEventListener('input', () => { S[k] = +el.value; syncUI(); }); }
+for (const [id, k] of Object.entries(orbSliders)){ const el = $(id); el.addEventListener('input', () => { S.orb[k] = +el.value; if (!S.orb.on) S.orb.on = true; syncUI(); }); }
+function syncUI(){
+  const put = (el, v, txt) => { if (document.activeElement !== el) el.value = v; fill(el); el.nextElementSibling.textContent = txt; };
+  for (const [id, k] of Object.entries(sliders)) put($(id), S[k], Math.round(S[k]*100));
+  for (const [id, k] of Object.entries(orbSliders)) put($(id), S.orb[k], Math.round(S.orb[k]*100));
+  syncLights();
+  $('tSmoke').classList.toggle('on', S.smokeT > .5); $('bOrb').classList.toggle('on', S.orb.on);
+  $('tAuto').classList.toggle('on', S.auto); $('tHs').classList.toggle('on', S.hs); $('tDepth').classList.toggle('on', S.depth === 1);
+  $('bRiver').classList.toggle('on', S.flowGoal > .6); $('bRiver').textContent = S.flowGoal > .6 ? 'River: rapid' : 'River: calm';
+  $('bPlay').classList.toggle('on', !!PLAY); $('bPlay').textContent = PLAY ? '■ Stop the scenario' : '▶ Play the scenario';
+  document.querySelectorAll('.seg button').forEach(b => { const on = +b.dataset.cam === S.camMode; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+  document.body.classList.toggle('cam', S.camMode === 2); document.body.classList.toggle('camNone', S.camMode === 0);
+  document.body.classList.toggle('nohs', !S.hs); document.body.classList.toggle('orb', S.orb.on);
+  audioUpdate();
+}
+function setDoor(v){ if (v !== S.doorT){ S.doorT = v; playOnce(SND.door, .8); } }
+$('tSmoke').onclick = actions.smoke; $('tBolt').onclick = () => lightning();
+$('tAuto').onclick = () => { S.auto = !S.auto; syncUI(); };
+$('tHs').onclick = () => { S.hs = !S.hs; syncUI(); };
+$('tDepth').onclick = () => { S.depth = S.depth === 1 ? 0 : 1; syncUI(); };
+$('bRiver').onclick = () => setRiver(S.flowGoal > .6 ? .3 : .9);
+$('bPlay').onclick = () => PLAY ? stopPlay() : play();
+document.querySelectorAll('.seg button').forEach(b => b.onclick = () => { S.camMode = +b.dataset.cam; syncUI(); });
+$('bOff').onclick = allOff; $('bRelight').onclick = relight; $('bReset').onclick = () => { stopPlay(); resetAll(); };
+$('bOrb').onclick = () => { S.orb.on = !S.orb.on; syncUI(); if (S.orb.on) orbH.focus({ preventScroll:true }); };
+// ---------- panel: docked left or right, three sizes, collapsible; remembered between visits ----------
+const SIZES = [{ w:230, fs:11 }, { w:280, fs:12 }, { w:340, fs:13.5 }];
+const PHONE = matchMedia('(max-height: 520px), (max-width: 760px)').matches;
+if (PHONE) Object.assign(S.ui, { size:0, min:true });
+try { Object.assign(S.ui, JSON.parse(localStorage.getItem('yurtSteppe.ui') || '{}')); } catch (_){}
+function layout(save){
+  const z = SIZES[S.ui.size], narrow = innerWidth <= 760, pw = S.ui.min ? 40 : z.w, st = document.body.style;
+  document.body.classList.toggle('dockL', S.ui.side === 'L'); document.body.classList.toggle('dockR', S.ui.side === 'R');
+  document.body.classList.toggle('pmin', S.ui.min);
+  st.setProperty('--pw', z.w + 'px'); st.setProperty('--fs', z.fs + 'px');
+  st.setProperty('--pl', !narrow && S.ui.side === 'L' ? pw + 'px' : '0px'); st.setProperty('--pr', !narrow && S.ui.side === 'R' ? pw + 'px' : '0px');
+  st.setProperty('--pb', narrow ? (S.ui.min ? '44px' : '46vh') : '0px');
+  ['dropL', 'dropR'].forEach(id => $(id).style.width = z.w + 'px');
+  const toward = (S.ui.side === 'L') !== S.ui.min; // arrow points the way the panel will move
+  $('pMin').textContent = narrow ? (S.ui.min ? '⌃' : '⌄') : (toward ? '‹' : '›');
+  $('pMin').setAttribute('aria-expanded', !S.ui.min); $('pMin').setAttribute('aria-label', S.ui.min ? 'Expand panel' : 'Collapse panel');
+  $('pSmall').disabled = S.ui.size === 0; $('pBig').disabled = S.ui.size === SIZES.length - 1;
+  if (save) try { localStorage.setItem('yurtSteppe.ui', JSON.stringify(S.ui)); } catch (_){}  // only what the viewer chose
+}
+const setMin = m => { S.ui.min = m; layout(true); };
+$('pMin').onclick = e => { e.stopPropagation(); setMin(!S.ui.min); };
+$('pSmall').onclick = e => { e.stopPropagation(); S.ui.size = Math.max(0, S.ui.size - 1); layout(true); };
+$('pBig').onclick = e => { e.stopPropagation(); S.ui.size = Math.min(SIZES.length - 1, S.ui.size + 1); layout(true); };
+$('pSide').onclick = e => { e.stopPropagation(); S.ui.side = S.ui.side === 'L' ? 'R' : 'L'; layout(true); };
+// drag the header across the screen to dock the panel on that side
+{ const hd = $('pHead'); let drag = null;
+  hd.addEventListener('pointerdown', e => { if (e.target.closest('button')) return; drag = { x: e.clientX, moved: false }; hd.setPointerCapture(e.pointerId); hd.classList.add('drag'); });
+  hd.addEventListener('pointermove', e => { if (!drag) return; if (Math.abs(e.clientX - drag.x) > 6){ drag.moved = true; document.body.classList.add('dragging'); }
+    const side = e.clientX < innerWidth/2 ? 'L' : 'R'; $('dropL').classList.toggle('hot', side === 'L'); $('dropR').classList.toggle('hot', side === 'R'); });
+  const end = e => { if (!drag) return; hd.classList.remove('drag'); document.body.classList.remove('dragging');
+    if (drag.moved && innerWidth > 760) S.ui.side = e.clientX < innerWidth/2 ? 'L' : 'R'; else if (!drag.moved && S.ui.min) S.ui.min = false;
+    drag = null; layout(true); };
+  hd.addEventListener('pointerup', end); hd.addEventListener('pointercancel', end); }
+window.addEventListener('resize', layout);
+layout();
+$('bSound').onclick = () => { toggleAudio(); };
+function goLandscape(){
+  const el = document.documentElement;
+  if (!document.fullscreenElement && el.requestFullscreen) el.requestFullscreen({ navigationUI:'hide' }).then(() => screen.orientation?.lock?.('landscape')).catch(() => {});
+  else if (document.fullscreenElement) document.exitFullscreen?.();
+}
+if (!document.fullscreenEnabled) $('bFull').style.display = 'none';
+$('bFull').onclick = goLandscape;
+document.addEventListener('fullscreenchange', () => { $('bFull').textContent = document.fullscreenElement ? 'Exit fullscreen' : 'Fullscreen'; });
+$('rotGo').onclick = () => { document.body.classList.add('portraitOk'); goLandscape(); };
+window.addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT' || e.target === orbH) return;
+  if (e.key === 'd') setMin(!S.ui.min);
+  else if (e.key === 'c'){ S.camMode = (S.camMode + 1) % 4; syncUI(); }
+  else if (e.key === 'l') lightning(); else if (e.key === 'o') $('bOrb').click();
+});
+
+// tilting a phone turns the view the same way the mouse does
+let tilt0 = null;
+function onTilt(e){ if (e.gamma == null) return; if (!tilt0) tilt0 = [e.gamma, e.beta];
+  mouseT = [Math.max(-1, Math.min(1, (e.gamma - tilt0[0])/22)), Math.max(-1, Math.min(1, (e.beta - tilt0[1])/22))]; lastInput = performance.now(); }
+function wantTilt(){ wantTilt = () => {};
+  const D = window.DeviceOrientationEvent; if (!D) return;
+  if (typeof D.requestPermission === 'function') D.requestPermission().then(r => r === 'granted' && addEventListener('deviceorientation', onTilt)).catch(() => {});
+  else addEventListener('deviceorientation', onTilt); }
+addEventListener('touchend', () => wantTilt(), { once:true });
+cv.addEventListener('pointermove', e => { const r = cv.getBoundingClientRect();
+  mouseT = [((e.clientX-r.left)/r.width)*2-1, ((e.clientY-r.top)/r.height)*2-1]; lastInput = performance.now(); });
+cv.addEventListener('pointerdown', e => {
+  const r = cv.getBoundingClientRect(), sx = (e.clientX-r.left)/r.width, sy = (e.clientY-r.top)/r.height;
+  if (e.pointerType !== 'mouse'){ mouseT = [sx*2-1, sy*2-1]; lastInput = performance.now(); }
+  if (S.placing){
+    if (S.lamps.length >= MAXL) S.lamps.shift();
+    const [u, v] = unproject(sx, sy);
+    S.lamps.push({ u, v, d: depthAt(u, v), i: 1, color: PALETTE[S.lamps.length % PALETTE.length] });
+    S.placing = false; renderLights(); syncUI(); return;
+  }
+  // with the orb out, a click in the photo sends it there
+  if (S.orb.on){ orbTo(sx, sy); try { orbH.setPointerCapture(e.pointerId); orbH.classList.add("drag"); } catch (_){} }
+});
+
+
+// ---------- generated video layers ----------
+// rects are in 1280x720 plate pixels; each clip was cropped to its moving region (see assets/masks)
+const MEDIA = {
+  door:  { src:'door.mp4',        rect:[472.0,250.7,829.3,669.3], mask:'door.png',        ch:0, unit:4 },
+  horse: { src:'horse.mp4',       rect:[901.3,301.3,1258.7,597.3], mask:'horse.png',      ch:1, unit:5 },
+  // tree clips are encoded forward+backward, so they loop natively with no crossfade
+  treeB: { src:'tree_breeze.mp4', rect:[741.3,53.3,1269.3,568.0], mask:'tree_breeze.png', ch:2, unit:6 },
+  treeW: { src:'tree_wind.mp4',   rect:[741.3,42.7,1269.3,568.0], mask:'tree_wind.png',   ch:2, unit:7 },
+  rivC:  { src:'river_calm.mp4',  rect:[0,368,482.7,720], unit:8, win:[.3,7] },
+  rivF:  { src:'river_fast.mp4',  rect:[0,368,482.7,720], unit:9, win:[1.5,7] },
+  sky:   { src:'sky.mp4',         rect:[0,0,1280,373.3], unit:10, win:[.2,7] },
+  rain:  { src:'rain.mp4', unit:11 },
+};
+const TX = {};
+function slot(unit){ const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([0,0,0,255])); TX[unit] = t; }
+function up(unit, src){ gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, TX[unit]); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src); }
+function mkVid(src, loop = false){ const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.setAttribute('playsinline', '');
+  v.preload = 'auto'; v.loop = loop; v.src = 'assets/video/' + src; return v; }
+// endless clip: two copies of the same video, the next one fades in before the current one ends
+class Looper {
+  constructor(m){ this.v = [mkVid(m.src), mkVid(m.src)]; [this.t0, this.t1] = m.win; this.xf = 1.2; this.cur = 0; this.fading = false; this.ready = false; this.playing = false;
+    this.v[0].addEventListener('loadeddata', () => { const v = this.v[0]; this.c = mk(v.videoWidth, v.videoHeight); this.x = this.c.getContext('2d');
+      this.t1 = Math.min(this.t1, v.duration - .06); this.v[1].currentTime = this.t0; this.ready = true; }, { once:true }); }
+  run(on){
+    if (!this.ready) return false;
+    const a = this.v[this.cur], b = this.v[1 - this.cur];
+    if (!on){ if (this.playing){ a.pause(); b.pause(); this.playing = false; } return false; }
+    if (!this.playing){ this.playing = true; if (a.currentTime < this.t0 || a.currentTime > this.t1 - .05) a.currentTime = this.t0; a.play().catch(() => {}); if (this.fading) b.play().catch(() => {}); }
+    const t = a.currentTime;
+    if (!this.fading && t >= this.t1 - this.xf){ b.play().catch(() => {}); this.fading = true; }
+    let f = 0;
+    if (this.fading){
+      f = Math.min(1, (t - (this.t1 - this.xf))/this.xf);
+      if (t >= this.t1 || a.ended){ a.pause(); a.currentTime = this.t0; this.cur = 1 - this.cur; this.fading = false; f = 0; }
+    }
+    if (this.v[this.cur].readyState < 2) return true;
+    this.x.globalAlpha = 1; this.x.drawImage(this.v[this.cur], 0, 0);
+    if (this.fading && this.v[1 - this.cur].readyState >= 2){ this.x.globalAlpha = f; this.x.drawImage(this.v[1 - this.cur], 0, 0); }
+    return true;
+  }
+}
+const V = { on:false, w:{ sky:0, riv:0, tree:0, horse:0, door:0 } };
+async function buildMask2(){
+  const out = new ImageData(W0, H0), o = out.data, c = mk(W0, H0), x = c.getContext('2d', { willReadFrequently:true });
+  for (const m of Object.values(MEDIA)){ if (!m.mask) continue;
+    const im = await loadImg('assets/masks/' + m.mask); const [a, b, c2, d] = m.rect;
+    x.clearRect(0, 0, W0, H0); x.drawImage(im, a, b, c2 - a, d - b);
+    if (m === MEDIA.rivF){ // keep the flood off the yurt
+      x.globalCompositeOperation = 'destination-out'; x.filter = 'blur(10px)'; x.fillRect(452, 236, 390, 262); x.filter = 'none';
+      const g = x.createLinearGradient(540, 0, 684, 0); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, '#000'); // feather the clip's right edge
+      x.fillStyle = g; x.fillRect(540, 0, 200, H0); x.fillStyle = '#000'; x.globalCompositeOperation = 'source-over'; }
+    const px = x.getImageData(0, 0, W0, H0).data;
+    for (let i = 0; i < o.length; i += 4){ const v = px[i] * px[i+3] / 255; if (v > o[i + m.ch]) o[i + m.ch] = v; }
+  }
+  // the tree clips also contain the horse: hand that area to the horse layer / plate so no ghost shows
+  for (let i = 0; i < o.length; i += 4) o[i+2] = o[i+2] * (1 - Math.min(1, o[i+1]/255*2));
+  return out;
+}
+async function initMedia(){
+  for (let u = 3; u <= 15; u++) slot(u);
+  ['uMask2','uDoorV','uHorseV','uTreeB','uTreeW','uRivC','uRivF','uSkyV','uRainV','uWetI','uFlashI','uBoltI','uFireOff'].forEach((k, i) => gl.uniform1i(U[k], 3 + i));
+  const rr = (u, r) => gl.uniform4f(U[u], r[0]/W0, r[1]/H0, r[2]/W0, r[3]/H0);
+  rr('uRDoor', MEDIA.door.rect); rr('uRHorse', MEDIA.horse.rect); rr('uRTreeB', MEDIA.treeB.rect); rr('uRTreeW', MEDIA.treeW.rect); rr('uRRiv', MEDIA.rivC.rect); rr('uRRivF', MEDIA.rivF.rect); rr('uRSky', MEDIA.sky.rect);
+  up(3, await buildMask2());
+  for (const k of ['rivC','rivF','sky']) V[k] = new Looper(MEDIA[k]);
+  V.treeB = mkVid(MEDIA.treeB.src, true); V.treeW = mkVid(MEDIA.treeW.src, true); V.treeMix = 0;
+  V.door = mkVid(MEDIA.door.src); V.horse = mkVid(MEDIA.horse.src); V.rain = mkVid(MEDIA.rain.src, true);
+  V.horse.addEventListener('ended', () => V.horsePlaying = false);
+  const still = (f, unit, flag) => loadImg('assets/images/' + f).then(i => { up(unit, i); gl.useProgram(prog); gl.uniform1f(U[flag], 1); }).catch(e => console.warn(f, e));
+  still('rain_wet.jpg', 12, 'uWetOn'); still('flash_lit.jpg', 13, 'uFlashOn'); still('bolt_1.jpg', 14, 'uFlashOn'); still('fire_off.jpg', 15, 'uFireOffOn');
+  V.on = true;
+}
+function horseGo(){
+  if (!V.on || V.horsePlaying || V.horse.readyState < 2) return false;
+  V.horse.currentTime = 0; V.horse.play().catch(() => {}); V.horsePlaying = true; return true;
+}
+function mediaFrame(dt){
+  const k = 1 - Math.exp(-dt*3), ease = (n, target) => V.w[n] += (target - V.w[n])*k;
+  const fast = sm(.35, .9, S.flow), strong = sm(.35, .85, S.wind), heavy = sm(.55, 1, S.rain);
+  // sky
+  if (V.sky.run(true)) up(10, V.sky.c); ease('sky', V.sky.ready ? 1 : 0);
+  // river: calm and fast clips crossfade with the flow slider
+  const needC = fast < .99 || S.flowGoal < .6, needF = fast > .01 || S.flowGoal > .6;
+  const okC = V.rivC.run(needC), okF = V.rivF.run(needF);
+  V.rivReady = (!needC || okC) && (!needF || okF);
+  if (okC) up(8, V.rivC.c); if (okF) up(9, V.rivF.c);
+  ease('riv', (!needC || okC) && (!needF || okF) ? 1 : 0);
+  // tree: one clip at a time (breeze or strong wind) — a short dissolve only when the wind crosses over
+  const calm = S.wind < .08, wantW = S.wind >= .6;
+  V.treeMix += Math.max(-dt/.5, Math.min(dt/.5, (wantW ? 1 : 0) - V.treeMix));
+  const tv = (v, need, unit) => { if (!need){ if (!v.paused) v.pause(); return true; }
+    if (v.paused) v.play().catch(() => {}); if (v.readyState < 2) return false; up(unit, v); return true; };
+  const okB = tv(V.treeB, !calm && V.treeMix < 1, 6), okW = tv(V.treeW, !calm && V.treeMix > 0, 7);
+  ease('tree', !calm && okB && okW ? 1 : 0);
+  // horse: one take, played on demand; fades in and out so the plate shows between takes
+  if (V.horsePlaying && V.horse.readyState >= 2){ up(5, V.horse);
+    const t = V.horse.currentTime, D = V.horse.duration; V.w.horse = sm(0, .25, t) * (1 - sm(D - .6, D - .08, t)); }
+  else V.w.horse = 0;
+  // door: scrubbed to S.door (all-intra clip, so seeking is instant)
+  const dv = V.door;
+  if (dv.readyState >= 1 && dv.duration){
+    const tt = S.door * (dv.duration - .06);
+    if (!dv.seeking && Math.abs(dv.currentTime - tt) > .02) dv.currentTime = tt;
+    if (dv.readyState >= 2 && !dv.seeking && S.door > .001){ up(4, dv); V.doorUp = true; }
+    // never show the layer before a real frame of the clip is on its texture
+    V.w.door = V.doorUp ? sm(0, .02, S.door) : 0; gl.uniform1f(U.uDoorVid, 1);
+  }
+  // downpour overlay
+  const rv = V.rain;
+  if (S.rain > .05){ if (rv.paused) rv.play().catch(() => {}); if (rv.readyState >= 2){ up(11, rv); gl.uniform1f(U.uRainVOn, 1); } }
+  else if (!rv.paused){ rv.pause(); gl.uniform1f(U.uRainVOn, 0); }
+  gl.uniform1f(U.uHeavy, heavy); gl.uniform1f(U.uFast, fast); gl.uniform1f(U.uStrong, V.treeMix);
+  gl.uniform1f(U.uRainAmt, sm(.05, 1, S.rain));
+  gl.uniform1f(U.uWSky, V.w.sky); gl.uniform1f(U.uWRiv, V.w.riv); gl.uniform1f(U.uWTree, V.w.tree); gl.uniform1f(U.uWHorse, V.w.horse); gl.uniform1f(U.uWDoor, V.w.door);
+}
+
+// ---------- lightning ----------
+let flashQ = [];
+function lightning(){
+  const t = performance.now()/1000; flashQ = [[t, .9], [t+.09, 0], [t+.16, .6], [t+.32, .15], [t+.5, 0]];
+  // alternate between the photographed lightning frame and a bolt placed somewhere new in the sky
+  gl.uniform1f(U.uBoltB, Math.random() < .5 ? 0 : 1); gl.uniform1f(U.uBoltX, .12 + Math.random()*.76);
+  thunder(.9 + Math.random()*1.8);
+}
+function flashAt(t){ let v = 0; for (let i=0;i<flashQ.length-1;i++){ const [a, va] = flashQ[i], [b, vb] = flashQ[i+1]; if (t >= a && t < b) v = va + (vb-va)*((t-a)/(b-a)); } return v; }
+
+// ---------- audio (ElevenLabs recordings in assets/audio + synthesised thunder) ----------
+const SND = {
+  rainFelt: ['rain_on_felt.mp3','rain_on_felt_2.mp3'], rainGround: ['rain_on_ground.mp3'],
+  riverCalm: ['river_calm.mp3'], riverFast: ['river_fast.mp3'],
+  windLight: ['wind_light.mp3'], windStrong: ['wind_strong.mp3'], fire: ['fire_crackle.mp3'],
+  door: ['door_creak.mp3','door_creak_2.mp3'], snort: ['horse_snort_1.mp3','horse_snort_2.mp3'], steps: ['horse_steps_mud.mp3'],
+};
+let AC = null, A = { on:false, loading:false }, BUF = {};
+const sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x-a)/(b-a))); return t*t*(3-2*t); };
+function brownBuf(){ const n = AC.sampleRate*4, b = AC.createBuffer(1, n, AC.sampleRate), d = b.getChannelData(0); let last = 0;
+  for (let i=0;i<n;i++){ last = (last + .02*(Math.random()*2-1))/1.02; d[i] = last*3.5; } return b; }
+async function loadBufs(){
+  const files = [...new Set(Object.values(SND).flat())];
+  let done = 0;
+  await Promise.all(files.map(async f => {
+    try { const r = await fetch('assets/audio/' + f); BUF[f] = await AC.decodeAudioData(await r.arrayBuffer()); }
+    catch (e) { console.warn('audio', f, e); }
+    done++; $('bSound').textContent = '⏳ ' + Math.round(done/files.length*100) + '%';
+  }));
+}
+// endless ambience: overlapping copies of the clips with crossfades, so the seam is never heard
+function makeLoop(names, dest, xf = 2.5){
+  const bufs = names.map(n => BUF[n]).filter(Boolean), out = AC.createGain(); out.gain.value = 0; out.connect(dest);
+  if (!bufs.length) return out;
+  let next = AC.currentTime + .05, i = Math.floor(Math.random()*bufs.length);
+  const sched = () => {
+    while (next < AC.currentTime + 6){
+      const b = bufs[i++ % bufs.length], d = b.duration, s = AC.createBufferSource(), e = AC.createGain();
+      s.buffer = b; s.connect(e).connect(out);
+      e.gain.setValueAtTime(0, next); e.gain.linearRampToValueAtTime(1, next + xf);
+      e.gain.setValueAtTime(1, next + d - xf); e.gain.linearRampToValueAtTime(0, next + d);
+      s.start(next); s.stop(next + d + .05); next += d - xf;
+    }
+  };
+  sched(); setInterval(sched, 1500); return out;
+}
+function playOnce(names, gain = 1, when = 0){
+  if (!AC || !A.on) return; const b = BUF[names[Math.floor(Math.random()*names.length)]]; if (!b) return;
+  const s = AC.createBufferSource(), g = AC.createGain(); g.gain.value = gain; s.buffer = b;
+  s.playbackRate.value = .94 + Math.random()*.12; s.connect(g).connect(A.master); s.start(AC.currentTime + when);
+}
+async function toggleAudio(){
+  if (A.loading) return;
+  if (!AC){
+    A.loading = true; AC = new (window.AudioContext || window.webkitAudioContext)();
+    await loadBufs();
+    A.master = AC.createGain(); A.master.gain.value = .9; A.master.connect(AC.destination);
+    A.brown = brownBuf();
+    for (const k of ['rainFelt','rainGround','riverCalm','riverFast','windLight','windStrong']) A[k] = makeLoop(SND[k], A.master);
+    // stove: muffled by the felt while the door is shut, opens up with the door
+    A.fireF = AC.createBiquadFilter(); A.fireF.type = 'lowpass'; A.fireF.frequency.value = 600; A.fireF.connect(A.master);
+    A.fire = makeLoop(SND.fire, A.fireF);
+    A.loading = false; A.on = true;
+  } else { A.on = !A.on; A.on ? AC.resume() : AC.suspend(); }
+  $('bSound').textContent = A.on ? 'Sound on' : 'Sound off'; $('bSound').classList.toggle('on', A.on);
+  audioUpdate();
+}
+function audioUpdate(){ if (!AC || !A.on || A.loading) return; const t = AC.currentTime, set = (n, v) => n.gain.setTargetAtTime(v, t, .5);
+  set(A.rainFelt, S.rain*.75); set(A.rainGround, S.rain*S.rain*.45);
+  const fast = sm(.35, .9, S.flow); set(A.riverCalm, .32*(1-fast*.85)); set(A.riverFast, .4*fast);
+  const strong = sm(.35, .85, S.wind); set(A.windLight, Math.min(1, S.wind*3)*.35*(1-strong)); set(A.windStrong, .55*strong);
+  set(A.fire, S.fire*(.18 + .5*S.doorT)); A.fireF.frequency.setTargetAtTime(S.doorT > .5 ? 9000 : 650, t, .6);
+}
+function thunder(delay){ if (!AC || !A.on) return; const t = AC.currentTime + delay;
+  const s = AC.createBufferSource(); s.buffer = A.brown; const f = AC.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 160;
+  const g = AC.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(1.6, t+.08); g.gain.exponentialRampToValueAtTime(.4, t+.8); g.gain.exponentialRampToValueAtTime(.001, t+4);
+  s.connect(f).connect(g).connect(A.master); s.start(t, Math.random()*2); s.stop(t+4.2); }
+
+// ---------- film grain over the whole screen ----------
+(() => { const c = mk(160, 160), x = c.getContext('2d'), d = x.createImageData(160, 160);
+  for (let i = 0; i < d.data.length; i += 4){ const v = Math.random()*255; d.data[i] = d.data[i+1] = d.data[i+2] = v; d.data[i+3] = 255; }
+  x.putImageData(d, 0, 0); $('grain').style.backgroundImage = `url(${c.toDataURL()})`; $('grain').style.mixBlendMode = 'overlay'; })();
+
+// ---------- boot ----------
+let W = 0, H = 0;
+function resize(){ const st = $('stage').getBoundingClientRect(); let ww = st.width, hh = ww*9/16; if (hh > st.height){ hh = st.height; ww = hh*16/9; }
+  wrap.style.width = ww + 'px'; wrap.style.height = hh + 'px';
+  const r = wrap.getBoundingClientRect(), dpr = Math.min(devicePixelRatio || 1, 2);
+  W = Math.round(r.width*dpr); H = Math.round(r.height*dpr); cv.width = W; cv.height = H; gl.viewport(0,0,W,H); }
+window.addEventListener('resize', resize);
+new ResizeObserver(() => W && resize()).observe($('stage'));
+
+(async () => {
+  const qs = new URLSearchParams(location.search);
+  setLoad('СУРЕТ ЖҮКТЕЛУДЕ…', .1);
+  const img = await loadImg(SCENE.plate);
+  let dsrc;
+  if (!qs.has('ai')) { try { dsrc = await loadImg(SCENE.depth); } catch (e) { dsrc = null; } }
+  let dc;
+  if (dsrc){ dc = mk(W0, H0); dc.getContext('2d').drawImage(dsrc, 0, 0, W0, H0); }
+  else { try { dc = await aiDepth(img); } catch (e) { console.error(e); setLoad('AI тереңдік істемеді — қарапайым тереңдік қолданылады'); dc = gradientDepth(); } }
+  const depthC = postDepth(dc);
+  depthW = W0; depthH = H0; const dd = depthC.getContext('2d').getImageData(0,0,W0,H0).data;
+  depthArr = new Uint8Array(W0*H0); for (let i=0;i<W0*H0;i++) depthArr[i] = dd[i*4];
+
+  tex(0, img); tex(1, buildNormals(depthC)); tex(2, buildMask());
+  gl.uniform1i(U.uImg, 0); gl.uniform1i(U.uDepth, 1); gl.uniform1i(U.uMask, 2);
+  gl.uniform2f(U.uChim, SCENE.chimney[0]/W0, SCENE.chimney[1]/H0);
+  gl.uniform2f(U.uSpill, SCENE.doorSpill[0]/W0, SCENE.doorSpill[1]/H0);
+  const dr = SCENE.door; gl.uniform4f(U.uDoorR, dr[0]/W0, dr[1]/H0, dr[2]/W0, dr[3]/H0);
+  resize(); renderLights(); renderSwatches(); syncUI();
+  $('loading').remove();
+  if (!qs.has('novid')) initMedia().catch(e => console.warn('media', e));
+  window.__scene = { S, lightning, V, actions, syncUI, allOff, relight, renderLights };
+
+  const t0 = performance.now(); let prev = t0;
+  const clock = $('clock');
+  (function frame(now){
+    const t = (now - t0)/1000, dt = Math.min(.1, (now - prev)/1000); prev = now;
+    if (S.auto && now - lastInput > 3500) mouseT = [Math.sin(t*.23)*.6, Math.sin(t*.17+1)*.35];
+    const k = 1 - Math.exp(-dt*3); mouse[0] += (mouseT[0]-mouse[0])*k; mouse[1] += (mouseT[1]-mouse[1])*k;
+    S.door += Math.max(-dt/3.2, Math.min(dt/3.2, S.doorT - S.door)); S.smoke += (S.smokeT - S.smoke)*(1 - Math.exp(-dt*1.2));
+    if (Math.random() < dt*.012*S.rain*S.rain) lightning();
+    S.flash = flashAt(now/1000);
+    // the river eases toward its goal over ~5 s, and only once both water clips are running, so no layer pops in
+    if (!V.on || V.rivReady) S.flow += Math.max(-dt/8, Math.min(dt/8, S.flowGoal - S.flow));
+    S.flowT += dt*(.4 + S.flow*1.8); gl.uniform1f(U.uFT, S.flowT); gl.uniform1f(U.uFlow, S.flow);
+    if (Math.random() < dt/30) actions.horse();
+    if (V.on) mediaFrame(dt);
+    gl.uniform2f(U.uRes, W, H); gl.uniform2f(U.uMouse, camX(), mouse[1]);
+    gl.uniform1f(U.uT, t); gl.uniform1f(U.uPar, S.par); gl.uniform1f(U.uRain, S.rain); gl.uniform1f(U.uWind, S.wind);
+    gl.uniform1f(U.uFog, S.fog); gl.uniform1f(U.uNight, S.night); gl.uniform1f(U.uFire, S.fire); gl.uniform1f(U.uDoor, S.door);
+    gl.uniform1f(U.uSmoke, S.smoke); gl.uniform1f(U.uFlash, S.flash); gl.uniform1f(U.uCam, S.camMode); gl.uniform1f(U.uShowDepth, S.depth || 0);
+    const L = new Float32Array(MAXL*4), LC = new Float32Array(MAXL*3);
+    S.lamps.forEach((l, i) => { L.set([l.u, l.v, l.d, l.i], i*4); LC.set(hex(l.color), i*3); });
+    gl.uniform1i(U.uNL, S.lamps.length); gl.uniform4fv(U.uL, L); gl.uniform3fv(U.uLC, LC);
+    runTweens(now);
+    S.orb.w += ((S.orb.on ? 1 : 0) - S.orb.w)*(1 - Math.exp(-dt*5));
+    const ob = Math.sin(t*1.3)*.004;
+    gl.uniform4f(U.uOrb, S.orb.u, S.orb.v + ob, S.orb.z, S.orb.i); gl.uniform3fv(U.uOrbC, hex(S.orb.color));
+    gl.uniform1f(U.uOrbOn, S.orb.w); gl.uniform1f(U.uOrbR, S.orb.r); gl.uniform1f(U.uShad, S.orb.sh);
+    if (S.orb.on){ const [ox, oy] = orbScreen(); orbH.style.left = (ox*100) + '%'; orbH.style.top = (oy*100) + '%'; }
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    if (S.hs) placeHotspots();
+    if (S.camMode === 2){ const d = new Date(); clock.textContent = d.toLocaleDateString('kk-KZ') + ' ' + d.toLocaleTimeString('kk-KZ'); }
+    requestAnimationFrame(frame);
+  })(t0);
+})().catch(e => { console.error(e); setLoad('Қате: ' + e.message); });
+})();
+</script>
+</body>
+</html>
