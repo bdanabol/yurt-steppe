@@ -103,10 +103,7 @@ body.dragging #dropL.hot,body.dragging #dropR.hot{display:block}
   #pSmall,#pBig{display:none}
   .hint{display:none}
 }
-@media (max-width:760px){
-  #stage{left:0!important;right:0!important;bottom:calc(var(--pb,0px) + var(--bb,34px))}
-  #panel{top:auto;bottom:var(--bb,34px);left:0!important;right:0!important;width:auto!important;height:46vh;border-width:1px 0 0 0!important}
-}
+
 #grain{position:fixed;inset:-60px;pointer-events:none;z-index:2;opacity:.06;animation:grain .45s steps(1) infinite}
 body.camNone #grain{display:none}
 @keyframes grain{0%{transform:translate(0,0)}20%{transform:translate(-23px,14px)}40%{transform:translate(17px,-29px)}60%{transform:translate(-9px,31px)}80%{transform:translate(28px,7px)}}
@@ -132,6 +129,22 @@ body.pmin #panel{display:none}
 #vload.on{opacity:.8}
 #cap{position:absolute;left:50%;bottom:7%;transform:translateX(-50%);font:500 clamp(13px,1.9vw,22px)/1.2 ui-sans-serif,-apple-system,sans-serif;color:#fff;text-shadow:0 2px 12px rgba(0,0,0,.8);white-space:nowrap;opacity:0;transition:opacity .8s;pointer-events:none}
 #cap.on{opacity:1}
+/* ---- drawer in the bar's look: black, mono, uppercase, square keys ---- */
+#panel{background:#050608;border-color:rgba(255,255,255,.07);font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:var(--fs,11px);letter-spacing:.06em;color:rgba(255,255,255,.78)}
+#panel header b{font-size:1em;letter-spacing:.14em;text-transform:uppercase}
+#panel header b::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:#e5484d;margin-right:8px;vertical-align:1px;box-shadow:0 0 6px #e5484d}
+#panel header small{display:none}
+#panel h3{font-size:.9em;letter-spacing:.18em;color:rgba(255,255,255,.38);font-weight:500;margin:14px 0 6px;padding-top:10px;border-top:1px solid rgba(255,255,255,.06)}
+#panel .row label,#panel .lrow label{text-transform:uppercase;letter-spacing:.1em;font-size:.92em}
+#panel button.b,#panel .seg button{font:inherit;letter-spacing:.1em;text-transform:uppercase;font-size:.9em;background:transparent;color:rgba(255,255,255,.75);border:1px solid rgba(255,255,255,.12);border-radius:2px;padding:6px 4px}
+#panel button.b:hover,#panel .seg button:hover{border-color:rgba(255,255,255,.3);color:#fff;background:transparent}
+#panel button.b.on,#panel .seg button.on{border-color:rgba(229,72,77,.6);background:rgba(229,72,77,.12);color:#fff}
+#panel .seg{gap:0;padding:0;background:none;border-radius:0}#panel .seg button+button{border-left:0}
+#panel input[type=range]::-webkit-slider-runnable-track{height:1px;border-radius:0;background:linear-gradient(90deg,rgba(255,255,255,.8) var(--v,50%),rgba(255,255,255,.14) var(--v,50%))}
+#panel input[type=range]::-webkit-slider-thumb{width:9px;height:9px;margin-top:-4px;border-radius:1px;background:#fff;box-shadow:none}
+#panel input[type=range]::-moz-range-thumb{width:9px;height:9px;border-radius:1px}
+#panel .hint{color:rgba(255,255,255,.32);text-transform:none;letter-spacing:.02em;line-height:1.5}
+@media (max-width:760px){ #pSmall,#pBig,#pSide{display:none} #panel{padding:8px 8px 12px;font-size:9.5px;letter-spacing:.02em} #panel button.b,#panel .seg button{letter-spacing:.04em;padding:6px 2px} #panel .lrow{grid-template-columns:10px 1fr 38% 12px} #panel .row{grid-template-columns:38% 1fr 22px;gap:5px} #panel .lrow{gap:5px} }
 </style>
 </head>
 <body>
@@ -155,7 +168,7 @@ body.pmin #panel{display:none}
     <button class="ic" id="pMin" aria-label="Collapse panel" aria-expanded="true">‹</button>
   </header>
   <div class="body">
-    <div class="btns" style="margin-top:0"><button class="b" id="bFull">Fullscreen</button></div>
+    <div class="btns" style="margin-top:0;grid-template-columns:1fr"><button class="b" id="bFull">Fullscreen</button></div>
 
     <h3>Lights</h3>
     <div id="lights"></div>
@@ -164,8 +177,24 @@ body.pmin #panel{display:none}
       <button class="b" id="bRelight">Relight</button>
       <button class="b" id="bReset">Reset</button>
     </div>
-    <div class="btns two"><button class="b" id="tSmoke">Smoke</button><button class="b" id="bRiver">River: calm</button></div>
+    <div class="btns two"><button class="b" id="tSmoke">Smoke</button><button class="b" id="tBolt">⚡ Lightning</button></div>
 
+    <h3>Weather</h3>
+    <div class="row"><label for="sRain">Rain</label><input id="sRain" type="range" min="0" max="1" step=".01"><span></span></div>
+    <div class="row"><label for="sFog">Fog</label><input id="sFog" type="range" min="0" max="1" step=".01"><span></span></div>
+    <div class="row"><label for="sWind">Wind</label><input id="sWind" type="range" min="0" max="1" step=".01"><span></span></div>
+    <div class="row"><label for="sNight">Darkness</label><input id="sNight" type="range" min="0" max="1" step=".01"><span></span></div>
+    <div class="row"><label>River</label><div class="seg" role="group" aria-label="River" style="grid-template-columns:1fr 1fr"><button id="rCalm">Calm</button><button id="bRiver">Rapid</button></div><span></span></div>
+
+    <h3>Camera</h3>
+    <div class="seg" role="group" aria-label="Camera look" style="grid-template-columns:repeat(4,1fr)"><button data-cam="0">None</button><button data-cam="1">Photo</button><button data-cam="2">CCTV</button><button data-cam="3">Film</button></div>
+    <div class="row" style="margin-top:6px"><label for="sPar">Parallax</label><input id="sPar" type="range" min="0" max="1" step=".01"><span></span></div>
+    <div class="chips"><button class="b" id="tAuto">Auto camera</button><button class="b" id="tHs">Hotspots</button><button class="b" id="tDepth">Depth map</button></div>
+    <p class="hint">Click a light's dot to switch it. Move the mouse (or tilt your phone) to look from the left or right. Drag this header to dock the panel on the other side.</p>
+  </div>
+</section>
+<div id="dropL"></div><div id="dropR"></div>
+<div hidden>
     <h3>Light orb</h3>
     <div class="orbline"><button class="b" id="bOrb">Light orb</button><span id="swatches" style="display:flex;gap:6px"></span></div>
     <div class="row"><label for="sOrbI">Intensity</label><input id="sOrbI" type="range" min="0" max="2" step=".01"><span></span></div>
@@ -173,21 +202,7 @@ body.pmin #panel{display:none}
     <div class="row"><label for="sOrbZ">Depth</label><input id="sOrbZ" type="range" min=".05" max="1" step=".01"><span></span></div>
     <div class="row"><label for="sShad">Shadows</label><input id="sShad" type="range" min="0" max="1" step=".01"><span></span></div>
 
-    <h3>Weather</h3>
-    <div class="row"><label for="sRain">Rain</label><input id="sRain" type="range" min="0" max="1" step=".01"><span></span></div>
-    <div class="row"><label for="sFog">Fog</label><input id="sFog" type="range" min="0" max="1" step=".01"><span></span></div>
-    <div class="row"><label for="sWind">Wind</label><input id="sWind" type="range" min="0" max="1" step=".01"><span></span></div>
-    <div class="row"><label for="sNight">Darkness</label><input id="sNight" type="range" min="0" max="1" step=".01"><span></span></div>
-    <div class="btns two"><button class="b" id="tBolt">⚡ Lightning</button><button class="b" id="tAuto">Auto camera</button></div>
-
-    <h3>Camera</h3>
-    <div class="seg" role="group" aria-label="Camera look" style="grid-template-columns:repeat(4,1fr)"><button data-cam="0">None</button><button data-cam="1">Photo</button><button data-cam="2">CCTV</button><button data-cam="3">Film</button></div>
-    <div class="row" style="margin-top:6px"><label for="sPar">Parallax</label><input id="sPar" type="range" min="0" max="1" step=".01"><span></span></div>
-    <div class="chips"><button class="b" id="tHs">Hotspots</button><button class="b" id="tDepth">Depth map</button></div>
-    <p class="hint">Click a light's dot to switch it. Move the mouse (or tilt your phone) to look from the left or right. Drag the orb, or click the photo to send it there; scroll to move it in depth. Drag this header to dock the panel on the other side.</p>
-  </div>
-</section>
-<div id="dropL"></div><div id="dropR"></div>
+</div>
 
 <div id="grain"></div>
 <div id="loading"><div><span class="dotr"></span>Yurt Steppe · Kazakh steppe</div><div class="bh">Tap the glowing points to light the stove, open the door and wake the horse</div><div class="rg" aria-hidden="true"></div></div>
@@ -201,7 +216,6 @@ body.pmin #panel{display:none}
   <button class="k" id="bPlay">▶ Play</button>
   <button class="k on" id="bSound">Audio on</button>
   <button class="k" id="bCtl" aria-expanded="false">Controls</button>
-  <a class="k gh" href="https://github.com/bdanabol/yurt-steppe" target="_blank" rel="noopener">GitHub ↗</a>
 </nav>
 
 <script>
@@ -218,19 +232,19 @@ const SCENE = {
   puddles: [[650,598,95,22],[852,512,32,7],[395,486,22,5],[1005,522,28,6],[860,635,62,20],[592,560,40,8],[935,700,70,14]],
   warm: [[455,250,825,505],[585,490,700,535],[590,575,725,620]],
   hotspots: [
-    {id:'door', x:641, y:432, t:'Киіз үй', act:'door'},
-    {id:'chim', x:567, y:206, t:'Мұржа', act:'smoke'},
-    {id:'sky',  x:300, y:120, t:'Аспан', act:'bolt'},
-    {id:'cloud',x:760, y:70,  t:'Бұлт', act:'rain'},
-        {id:'horse',x:1080,y:425, t:'Жылқы', act:'horse'},
-    {id:'river',x:120, y:600, t:'Өзен', act:'flow'},
+    {id:'door', x:641, y:432, t:'Yurt', act:'door'},
+    {id:'chim', x:567, y:206, t:'Chimney', act:'smoke'},
+    {id:'sky',  x:300, y:120, t:'Sky', act:'bolt'},
+    {id:'cloud',x:760, y:70,  t:'Cloud', act:'rain'},
+        {id:'horse',x:1080,y:425, t:'Horse', act:'horse'},
+    {id:'river',x:120, y:600, t:'River', act:'flow'},
   ]
 };
 const MAXL = 6;
 
 const S = { flow:.3, flowT:0, rain:.55, wind:.35, fog:.3, night:.18, fire:1, door:0, doorT:0, smoke:1, smokeT:1,
   par:.55, view:0, auto:true, hs:true, depth:0, camMode:1, flowGoal:.3, flash:0, lamps:[], placing:false,
-  orb:{ on:true, u:.27, v:.53, z:.18, i:1.28, r:.6, sh:.87, color:'#ffc58a', w:0 },
+  orb:{ on:false, u:.27, v:.53, z:.18, i:1.28, r:.6, sh:.87, color:'#ffc58a', w:0 },
   ui:{ side:'L', size:1, min:false } };
 
 const $ = id => document.getElementById(id);
@@ -702,17 +716,17 @@ function unproject(sx, sy){ const zoom = camZoom(), off = camOff();
   const c = [(sx-.5)*zoom+.5, (sy-.5)*zoom+.5]; let p = c.slice();
   for (let i=0;i<5;i++){ const d = depthAt(p[0],p[1]) - .45; p = [c[0]+off[0]*d, c[1]+off[1]*d]; } return p; }
 
-const RAIN_STEPS = [[.25,'Сіркіреу'],[.55,'Орташа жаңбыр'],[1,'Нөсер'],[0,'Жаңбыр тоқтады']];
-const WIND_STEPS = [[.35,'Жай жел'],[.85,'Қатты жел'],[.05,'Тымық']];
-const FLOW_STEPS = [[.3,'Жай ағыс'],[.9,'Қатты ағыс']];
+const RAIN_STEPS = [[.25,'Drizzle'],[.55,'Steady rain'],[1,'Downpour'],[0,'Rain stopped']];
+const WIND_STEPS = [[.35,'Light wind'],[.85,'Strong wind'],[.05,'Still air']];
+const FLOW_STEPS = [[.3,'Calm river'],[.9,'Rapid river']];
 const label = {
-  door: () => S.fire < .05 ? 'От сөнген' : S.doorT > .5 ? 'Есік ашық' : 'Есік жабық',
-  smoke: () => S.smokeT > .5 ? 'Түтін шығып тұр' : 'Түтін жоқ',
-  bolt: () => 'Найзағай ойнату',
-  horse: () => 'Шөп жеп, пысқырады',
-  rain: () => (RAIN_STEPS.find(r => Math.abs(r[0]-S.rain) < .02) || [0, 'Жаңбыр ' + Math.round(S.rain*100) + '%'])[1],
-  flow: () => S.flowGoal > .6 ? 'Қатты ағыс' : 'Жай ағыс',
-  wind: () => (WIND_STEPS.find(r => Math.abs(r[0]-S.wind) < .02) || [0, 'Жел ' + Math.round(S.wind*100) + '%'])[1],
+  door: () => S.fire < .05 ? 'Fire out' : S.doorT > .5 ? 'Door open' : 'Door shut',
+  smoke: () => S.smokeT > .5 ? 'Smoke rising' : 'No smoke',
+  bolt: () => 'Strike lightning',
+  horse: () => 'Grazing, snorting',
+  rain: () => (RAIN_STEPS.find(r => Math.abs(r[0]-S.rain) < .02) || [0, 'Rain'])[1],
+  flow: () => S.flowGoal > .6 ? 'Rapid river' : 'Calm river',
+  wind: () => (WIND_STEPS.find(r => Math.abs(r[0]-S.wind) < .02) || [0, 'Wind'])[1],
 };
 const actions = {
   door(){ if (S.fire < .05){ S.fire = 1; setDoor(0); } else if (S.doorT < .5) setDoor(1); else { setDoor(0); S.fire = 0; } syncUI(); },
@@ -737,7 +751,7 @@ function placeHotspots(){
 
 const PALETTE = ['#ffb066','#ffd9a0','#7fd4ff','#ff6fa8','#9dff8a','#ffffff'];
 const ORB_COLORS = ['#ffc58a','#ffffff','#5b8cff','#ff3b5c'];
-const ORB0 = { on:true, u:.27, v:.53, z:.18, i:1.28, r:.6, sh:.87, color:'#ffc58a' }; // where the orb starts: over the river bend
+const ORB0 = { on:false, u:.27, v:.53, z:.18, i:1.28, r:.6, sh:.87, color:'#ffc58a' }; // where the orb starts: over the river bend
 const hex = h => [1,3,5].map(i => parseInt(h.slice(i,i+2),16)/255);
 const fill = el => el.style.setProperty('--v', ((el.value - el.min)/(el.max - el.min)*100) + '%');
 
@@ -852,9 +866,6 @@ function play(){
   at(16, () => { say('The door opens'); S.doorT = 1; playOnce(SND.door, .8); });
   at(20, () => { say('The horse stirs'); actions.horse(); });
   at(24, () => { say('Night falls'); tw(S, 'night', .72, 5000); tw(S, 'wind', .35, 5000); });
-  at(29, () => { say('A ball of light'); Object.assign(S.orb, { u:ORB0.u, v:ORB0.v, z:ORB0.z, i:0, on:true }); tw(S.orb, 'i', ORB0.i, 2500); });
-  at(33, () => { say('It drifts around the yurt'); tw(S.orb, 'u', .36, 4000); tw(S.orb, 'v', .62, 4000); tw(S.orb, 'z', .42, 4000);
-    tw(S.orb, 'u', .66, 5000, 4100); tw(S.orb, 'v', .6, 5000, 4100); tw(S.orb, 'u', .8, 4000, 9300); tw(S.orb, 'z', .3, 4000, 9300); });
   at(47, () => { say('The river rises'); setRiver(.9); tw(S, 'view', -.6, 8000); });
   at(55, () => { say('Downpour and thunder'); tw(S, 'rain', 1, 3000); tw(S, 'wind', .8, 3000); });
   at(57.5, () => lightning()); at(60.5, () => lightning());
@@ -879,9 +890,9 @@ function syncUI(){
   syncLights();
   $('tSmoke').classList.toggle('on', S.smokeT > .5); $('bOrb').classList.toggle('on', S.orb.on);
   $('tAuto').classList.toggle('on', S.auto); $('tHs').classList.toggle('on', S.hs); $('tDepth').classList.toggle('on', S.depth === 1);
-  $('bRiver').classList.toggle('on', S.flowGoal > .6); $('bRiver').textContent = S.flowGoal > .6 ? 'River: rapid' : 'River: calm';
+  $('bRiver').classList.toggle('on', S.flowGoal > .6); $('rCalm').classList.toggle('on', S.flowGoal <= .6);
   $('bPlay').classList.toggle('on', !!PLAY); $('bPlay').textContent = PLAY ? '■ Stop' : '▶ Play';
-  document.querySelectorAll('.seg button').forEach(b => { const on = +b.dataset.cam === S.camMode; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+  document.querySelectorAll('.seg button[data-cam]').forEach(b => { const on = +b.dataset.cam === S.camMode; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
   $('kCam').classList.toggle('on', S.camMode === 2); $('kHd').classList.toggle('on', S.camMode !== 2);
   document.body.classList.toggle('cam', S.camMode === 2); document.body.classList.toggle('camNone', S.camMode === 0);
   document.body.classList.toggle('nohs', !S.hs); document.body.classList.toggle('orb', S.orb.on);
@@ -892,9 +903,9 @@ $('tSmoke').onclick = actions.smoke; $('tBolt').onclick = () => lightning();
 $('tAuto').onclick = () => { S.auto = !S.auto; syncUI(); };
 $('tHs').onclick = () => { S.hs = !S.hs; syncUI(); };
 $('tDepth').onclick = () => { S.depth = S.depth === 1 ? 0 : 1; syncUI(); };
-$('bRiver').onclick = () => setRiver(S.flowGoal > .6 ? .3 : .9);
+$('bRiver').onclick = () => setRiver(.9); $('rCalm').onclick = () => setRiver(.3);
 $('bPlay').onclick = () => PLAY ? stopPlay() : play();
-document.querySelectorAll('.seg button').forEach(b => b.onclick = () => { S.camMode = +b.dataset.cam; syncUI(); });
+document.querySelectorAll('.seg button[data-cam]').forEach(b => b.onclick = () => { S.camMode = +b.dataset.cam; syncUI(); });
 $('kCam').onclick = () => { S.camMode = 2; syncUI(); }; $('kHd').onclick = () => { S.camMode = 1; syncUI(); };
 $('bOff').onclick = allOff; $('bRelight').onclick = relight; $('bReset').onclick = () => { stopPlay(); resetAll(); };
 $('bOrb').onclick = () => { S.orb.on = !S.orb.on; syncUI(); if (S.orb.on) orbH.focus({ preventScroll:true }); };
@@ -904,16 +915,16 @@ const PHONE = matchMedia('(max-height: 520px), (max-width: 760px)').matches;
 S.ui.min = true; if (PHONE) S.ui.size = 0;
 try { Object.assign(S.ui, JSON.parse(localStorage.getItem('yurtSteppe.ui2') || '{}')); } catch (_){}
 function layout(save){
-  const z = SIZES[S.ui.size], narrow = innerWidth <= 760, pw = S.ui.min ? 0 : z.w, st = document.body.style;
+  const z = SIZES[S.ui.size], narrow = innerWidth <= 760, pw = S.ui.min ? 0 : (narrow ? Math.min(z.w, 200) : z.w), st = document.body.style;
   document.body.classList.toggle('dockL', S.ui.side === 'L'); document.body.classList.toggle('dockR', S.ui.side === 'R');
   document.body.classList.toggle('pmin', S.ui.min);
-  st.setProperty('--pw', z.w + 'px'); st.setProperty('--fs', z.fs + 'px');
-  st.setProperty('--pl', !narrow && S.ui.side === 'L' ? pw + 'px' : '0px'); st.setProperty('--pr', !narrow && S.ui.side === 'R' ? pw + 'px' : '0px');
-  st.setProperty('--pb', narrow && !S.ui.min ? '46vh' : '0px');
+  if (narrow) S.ui.side = 'L'; st.setProperty('--pw', (narrow ? Math.min(z.w, 200) : z.w) + 'px'); st.setProperty('--fs', z.fs + 'px');
+  st.setProperty('--pl', S.ui.side === 'L' ? pw + 'px' : '0px'); st.setProperty('--pr', S.ui.side === 'R' ? pw + 'px' : '0px');
+  st.setProperty('--pb', '0px');
   $('bCtl').classList.toggle('on', !S.ui.min); $('bCtl').setAttribute('aria-expanded', !S.ui.min);
   ['dropL', 'dropR'].forEach(id => $(id).style.width = z.w + 'px');
   const toward = (S.ui.side === 'L') !== S.ui.min; // arrow points the way the panel will move
-  $('pMin').textContent = narrow ? (S.ui.min ? '⌃' : '⌄') : (toward ? '‹' : '›');
+  $('pMin').textContent = toward ? '‹' : '›';
   $('pMin').setAttribute('aria-expanded', !S.ui.min); $('pMin').setAttribute('aria-label', S.ui.min ? 'Expand panel' : 'Collapse panel');
   $('pSmall').disabled = S.ui.size === 0; $('pBig').disabled = S.ui.size === SIZES.length - 1;
   if (save) try { localStorage.setItem('yurtSteppe.ui2', JSON.stringify(S.ui)); } catch (_){}  // only what the viewer chose
@@ -948,7 +959,7 @@ window.addEventListener('keydown', e => {
   if (e.target.tagName === 'INPUT' || e.target === orbH) return;
   if (e.key === 'd') setMin(!S.ui.min);
   else if (e.key === 'c'){ S.camMode = (S.camMode + 1) % 4; syncUI(); }
-  else if (e.key === 'l') lightning(); else if (e.key === 'o') $('bOrb').click();
+  else if (e.key === 'l') lightning(); 
 });
 
 // tilting a phone turns the view the same way the mouse does
@@ -1163,7 +1174,11 @@ async function toggleAudio(){
     await loadBufs();
     A.master = AC.createGain(); A.master.gain.value = .9; A.master.connect(AC.destination);
     A.brown = brownBuf();
-    for (const k of ['rainFelt','rainGround','riverCalm','riverFast','windLight','windStrong']) A[k] = makeLoop(SND[k], A.master);
+    for (const k of ['rainFelt','rainGround','riverFast','windLight','windStrong']) A[k] = makeLoop(SND[k], A.master);
+    A.calmF = AC.createBiquadFilter(); A.calmF.type = 'lowpass'; A.calmF.frequency.value = 1400; A.calmF.Q.value = .4; A.calmF.connect(A.master);
+    A.riverCalm = makeLoop(SND.riverCalm, A.calmF);
+    { const s = AC.createBufferSource(); s.buffer = A.brown; s.loop = true; const f = AC.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 260;
+      A.rumble = AC.createGain(); A.rumble.gain.value = 0; s.connect(f).connect(A.rumble).connect(A.master); s.start(); }
     // stove: muffled by the felt while the door is shut, opens up with the door
     A.fireF = AC.createBiquadFilter(); A.fireF.type = 'lowpass'; A.fireF.frequency.value = 600; A.fireF.connect(A.master);
     A.fire = makeLoop(SND.fire, A.fireF);
@@ -1173,8 +1188,10 @@ async function toggleAudio(){
   audioUpdate();
 }
 function audioUpdate(){ if (!AC || !A.on || A.loading) return; const t = AC.currentTime, set = (n, v) => n.gain.setTargetAtTime(v, t, .5);
-  set(A.rainFelt, S.rain*.75); set(A.rainGround, S.rain*S.rain*.45);
-  const fast = sm(.35, .9, S.flow); set(A.riverCalm, .32*(1-fast*.85)); set(A.riverFast, .4*fast);
+  const rain = sm(.06, .9, S.rain); set(A.rainFelt, rain*.6); set(A.rainGround, sm(.35, 1, S.rain)*.4);  // silent once the rain stops
+  const fast = sm(.35, .9, S.flow);
+  set(A.riverCalm, .3*(1 - fast));                    // a soft trickle: hiss filtered out so it never sounds like rain
+  set(A.riverFast, .7*fast); set(A.rumble, .35*fast);  // a full roar with a low rumble under it
   const strong = sm(.35, .85, S.wind); set(A.windLight, Math.min(1, S.wind*3)*.35*(1-strong)); set(A.windStrong, .55*strong);
   set(A.fire, S.fire*(.18 + .5*S.doorT)); A.fireF.frequency.setTargetAtTime(S.doorT > .5 ? 9000 : 650, t, .6);
 }
@@ -1234,11 +1251,12 @@ new ResizeObserver(() => W && resize()).observe($('stage'));
     if (Math.random() < dt*.012*S.rain*S.rain) lightning();
     S.flash = flashAt(now/1000);
     // the river eases toward its goal over ~5 s, and only once both water clips are running, so no layer pops in
-    if (!V.on || V.rivReady) S.flow += Math.max(-dt/8, Math.min(dt/8, S.flowGoal - S.flow));
+    if (!V.on || V.rivReady) S.flow += Math.max(-dt/4, Math.min(dt/4, S.flowGoal - S.flow));
     S.flowT += dt*(.4 + S.flow*1.8); gl.uniform1f(U.uFT, S.flowT); gl.uniform1f(U.uFlow, S.flow);
     if (Math.random() < dt/30) actions.horse();
     if (V.on){ mediaFrame(dt); if (!V.loaded && (V.lt = (V.lt || 0) + dt) > .5){ V.lt = 0; V.loaded = loadBadge(); if (V.loaded) bootDone(); } }
     if (now - bootT > 45000) bootDone();
+    if ((V.at = (V.at || 0) + dt) > .25){ V.at = 0; audioUpdate(); }  // sound follows the scene as it changes (river ramp, tweens)
     fpsN++; if (now - fpsT > 1000){ $('fps').textContent = Math.round(fpsN*1000/(now - fpsT)) + ' fps'; fpsN = 0; fpsT = now;
       $('utc').textContent = new Date().toISOString().slice(0, 19).replace('T', ' ') + ' UTC'; }
     gl.uniform2f(U.uRes, W, H); gl.uniform2f(U.uMouse, camX(), mouse[1]);
