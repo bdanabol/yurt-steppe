@@ -14,7 +14,7 @@
 :root{--bg:#06080b;--fg:#eef1f5;--dim:#8d96a4;--line:rgba(255,255,255,.1);--glass:rgba(16,19,25,.68);--accent:#ffb35c}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font:12px/1.35 ui-sans-serif,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none}
-#stage{position:fixed;top:0;bottom:0;left:var(--pl,0px);right:var(--pr,0px);display:flex;align-items:center;justify-content:center;transition:left .22s ease,right .22s ease}
+#stage{position:fixed;top:0;bottom:var(--bb,34px);left:var(--pl,0px);right:var(--pr,0px);display:flex;align-items:center;justify-content:center;transition:left .22s ease,right .22s ease}
 #wrap{position:relative;width:100%;height:100%}
 canvas#gl{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:crosshair;touch-action:none}
 #hud{position:absolute;inset:0;pointer-events:none;font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.06em;color:rgba(255,255,255,.82);text-shadow:0 1px 2px #000}
@@ -38,7 +38,7 @@ body.nohs .hs{display:none}
 #orbH.drag{cursor:grabbing}
 body.orb #orbH{display:block}
 /* control panel: a sidebar docked left or right, never over the photo */
-#panel{position:fixed;top:0;bottom:0;width:var(--pw,280px);overflow:auto;background:rgba(13,16,21,.96);border:0 solid var(--line);padding:10px 12px 14px;scrollbar-width:thin;z-index:3;font-size:var(--fs,12px)}
+#panel{position:fixed;top:0;bottom:var(--bb,34px);width:var(--pw,280px);overflow:auto;background:rgba(13,16,21,.96);border:0 solid var(--line);padding:10px 12px 14px;scrollbar-width:thin;z-index:3;font-size:var(--fs,12px)}
 body.dockL #panel{left:0;border-right-width:1px}
 body.dockR #panel{right:0;border-left-width:1px}
 body.pmin #panel{width:40px;padding:10px 4px;overflow:hidden}
@@ -104,16 +104,29 @@ body.dragging #dropL.hot,body.dragging #dropR.hot{display:block}
   .hint{display:none}
 }
 @media (max-width:760px){
-  #stage{left:0!important;right:0!important;bottom:var(--pb,0px)}
-  #panel{top:auto;left:0!important;right:0!important;width:auto!important;height:46vh;border-width:1px 0 0 0!important}
-  body.pmin #panel{height:44px;width:auto!important}
-  body.pmin #panel header{flex-direction:row}
+  #stage{left:0!important;right:0!important;bottom:calc(var(--pb,0px) + var(--bb,34px))}
+  #panel{top:auto;bottom:var(--bb,34px);left:0!important;right:0!important;width:auto!important;height:46vh;border-width:1px 0 0 0!important}
 }
 #grain{position:fixed;inset:-60px;pointer-events:none;z-index:2;opacity:.06;animation:grain .45s steps(1) infinite}
 body.camNone #grain{display:none}
 @keyframes grain{0%{transform:translate(0,0)}20%{transform:translate(-23px,14px)}40%{transform:translate(17px,-29px)}60%{transform:translate(-9px,31px)}80%{transform:translate(28px,7px)}}
-#loading{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:var(--bg);z-index:5;font:12px ui-monospace,Menlo,monospace;letter-spacing:.08em;color:var(--dim);text-align:center;padding:16px}
-#loading .barx{width:220px;height:2px;background:var(--line);overflow:hidden}#loading .barx i{display:block;height:100%;width:0;background:var(--accent);transition:width .2s}
+body.pmin #panel{display:none}
+#loading{position:fixed;inset:0 0 var(--bb,34px) 0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:#000;z-index:5;font:11px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.14em;text-transform:uppercase;color:rgba(255,255,255,.72);text-align:center;padding:16px;transition:opacity 1.2s ease}
+#loading.out{opacity:0;pointer-events:none}
+#loading .bh{color:rgba(255,255,255,.38);letter-spacing:.08em;text-transform:none}
+#loading .rg{width:16px;height:16px;margin-top:6px;border-radius:50%;border:1.5px solid rgba(255,255,255,.14);border-top-color:rgba(255,255,255,.7);animation:vspin 1.1s linear infinite}
+.dotr{display:inline-block;width:6px;height:6px;border-radius:50%;background:#e5484d;margin-right:8px;vertical-align:1px;box-shadow:0 0 6px #e5484d}
+#bar{position:fixed;left:0;right:0;bottom:0;height:var(--bb,34px);z-index:6;display:flex;align-items:center;gap:8px;padding:0 10px calc(env(safe-area-inset-bottom)) 10px;background:#050608;border-top:1px solid rgba(255,255,255,.07);font:10.5px/1 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.1em;text-transform:uppercase;color:rgba(255,255,255,.75);white-space:nowrap;overflow-x:auto;scrollbar-width:none}
+#bar::-webkit-scrollbar{display:none}
+#bar .k{height:22px;display:inline-flex;align-items:center;padding:0 9px;border:1px solid rgba(255,255,255,.12);border-radius:2px;background:transparent;color:inherit;font:inherit;letter-spacing:inherit;text-transform:inherit;cursor:pointer;text-decoration:none}
+#bar .k:hover{border-color:rgba(255,255,255,.3);color:#fff}
+#bar .k.on{border-color:rgba(229,72,77,.6);background:rgba(229,72,77,.12);color:#fff}
+#bar .scn{border-color:rgba(229,72,77,.55);background:rgba(229,72,77,.1);color:#fff;cursor:default}
+#bar .grp{display:inline-flex}#bar .grp .k+.k{border-left:0}
+#bar .dim{color:rgba(255,255,255,.38)}
+#bar .sp{flex:1}
+@media (max-width:900px){ #bar .info{display:none} }
+@media (max-width:560px){ #bar{gap:5px;padding:0 6px} #bar .k{padding:0 7px} #bar .scn,#bar .gh{display:none} }
 #vload{position:absolute;right:14px;top:14px;width:22px;height:22px;border-radius:50%;--p:0;background:conic-gradient(rgba(255,255,255,.9) calc(var(--p)*1%),rgba(255,255,255,.18) 0);-webkit-mask:radial-gradient(circle,transparent 7px,#000 8px);mask:radial-gradient(circle,transparent 7px,#000 8px);opacity:0;transition:opacity .6s;pointer-events:none;animation:vspin 1.4s linear infinite}
 @keyframes vspin{to{transform:rotate(360deg)}}
 #vload.on{opacity:.8}
@@ -142,8 +155,7 @@ body.camNone #grain{display:none}
     <button class="ic" id="pMin" aria-label="Collapse panel" aria-expanded="true">‹</button>
   </header>
   <div class="body">
-    <button class="b" id="bPlay" style="width:100%;margin-bottom:8px">▶ Play the scenario</button>
-    <div class="btns two" style="margin-top:0"><button class="b on" id="bSound">Sound on</button><button class="b" id="bFull">Fullscreen</button></div>
+    <div class="btns" style="margin-top:0"><button class="b" id="bFull">Fullscreen</button></div>
 
     <h3>Lights</h3>
     <div id="lights"></div>
@@ -178,7 +190,19 @@ body.camNone #grain{display:none}
 <div id="dropL"></div><div id="dropR"></div>
 
 <div id="grain"></div>
-<div id="loading"><div id="ltext">ЖҮКТЕЛУДЕ…</div><div class="barx"><i id="lbar"></i></div></div>
+<div id="loading"><div><span class="dotr"></span>Yurt Steppe · Kazakh steppe</div><div class="bh">Tap the glowing points to light the stove, open the door and wake the horse</div><div class="rg" aria-hidden="true"></div></div>
+<nav id="bar" aria-label="Scene bar">
+  <span class="k scn"><span class="dotr"></span>Yurt Steppe</span>
+  <span class="info dim">/ cam 04 · 1280×720 · h.264</span>
+  <span class="info dim" id="fps">-- fps</span>
+  <span class="info" id="utc"></span>
+  <span class="sp"></span>
+  <span class="grp" role="group" aria-label="Camera"><button class="k" id="kCam" title="Security camera look">Cam</button><button class="k" id="kHd" title="Clean photo look">HD</button></span>
+  <button class="k" id="bPlay">▶ Play</button>
+  <button class="k on" id="bSound">Audio on</button>
+  <button class="k" id="bCtl" aria-expanded="false">Controls</button>
+  <a class="k gh" href="https://github.com/bdanabol/yurt-steppe" target="_blank" rel="noopener">GitHub ↗</a>
+</nav>
 
 <script>
 (() => {
@@ -198,8 +222,7 @@ const SCENE = {
     {id:'chim', x:567, y:206, t:'Мұржа', act:'smoke'},
     {id:'sky',  x:300, y:120, t:'Аспан', act:'bolt'},
     {id:'cloud',x:760, y:70,  t:'Бұлт', act:'rain'},
-    {id:'tree', x:1000,y:190, t:'Ағаш', act:'wind'},
-    {id:'horse',x:1080,y:425, t:'Жылқы', act:'horse'},
+        {id:'horse',x:1080,y:425, t:'Жылқы', act:'horse'},
     {id:'river',x:120, y:600, t:'Өзен', act:'flow'},
   ]
 };
@@ -213,7 +236,7 @@ const S = { flow:.3, flowT:0, rain:.55, wind:.35, fog:.3, night:.18, fire:1, doo
 const $ = id => document.getElementById(id);
 const cv = $('gl'), wrap = $('wrap');
 const gl = cv.getContext('webgl2', {antialias:false, premultipliedAlpha:false});
-const setLoad = (t, f) => { $('ltext').textContent = t; if (f != null) $('lbar').style.width = (f*100).toFixed(0)+'%'; };
+const setLoad = () => {};
 if (!gl) { setLoad('Бұл браузер WebGL2 қолдамайды'); return; }
 
 // ---------- shaders ----------
@@ -857,8 +880,9 @@ function syncUI(){
   $('tSmoke').classList.toggle('on', S.smokeT > .5); $('bOrb').classList.toggle('on', S.orb.on);
   $('tAuto').classList.toggle('on', S.auto); $('tHs').classList.toggle('on', S.hs); $('tDepth').classList.toggle('on', S.depth === 1);
   $('bRiver').classList.toggle('on', S.flowGoal > .6); $('bRiver').textContent = S.flowGoal > .6 ? 'River: rapid' : 'River: calm';
-  $('bPlay').classList.toggle('on', !!PLAY); $('bPlay').textContent = PLAY ? '■ Stop the scenario' : '▶ Play the scenario';
+  $('bPlay').classList.toggle('on', !!PLAY); $('bPlay').textContent = PLAY ? '■ Stop' : '▶ Play';
   document.querySelectorAll('.seg button').forEach(b => { const on = +b.dataset.cam === S.camMode; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+  $('kCam').classList.toggle('on', S.camMode === 2); $('kHd').classList.toggle('on', S.camMode !== 2);
   document.body.classList.toggle('cam', S.camMode === 2); document.body.classList.toggle('camNone', S.camMode === 0);
   document.body.classList.toggle('nohs', !S.hs); document.body.classList.toggle('orb', S.orb.on);
   audioUpdate();
@@ -871,29 +895,32 @@ $('tDepth').onclick = () => { S.depth = S.depth === 1 ? 0 : 1; syncUI(); };
 $('bRiver').onclick = () => setRiver(S.flowGoal > .6 ? .3 : .9);
 $('bPlay').onclick = () => PLAY ? stopPlay() : play();
 document.querySelectorAll('.seg button').forEach(b => b.onclick = () => { S.camMode = +b.dataset.cam; syncUI(); });
+$('kCam').onclick = () => { S.camMode = 2; syncUI(); }; $('kHd').onclick = () => { S.camMode = 1; syncUI(); };
 $('bOff').onclick = allOff; $('bRelight').onclick = relight; $('bReset').onclick = () => { stopPlay(); resetAll(); };
 $('bOrb').onclick = () => { S.orb.on = !S.orb.on; syncUI(); if (S.orb.on) orbH.focus({ preventScroll:true }); };
 // ---------- panel: docked left or right, three sizes, collapsible; remembered between visits ----------
 const SIZES = [{ w:230, fs:11 }, { w:280, fs:12 }, { w:340, fs:13.5 }];
 const PHONE = matchMedia('(max-height: 520px), (max-width: 760px)').matches;
-if (PHONE) Object.assign(S.ui, { size:0, min:true });
-try { Object.assign(S.ui, JSON.parse(localStorage.getItem('yurtSteppe.ui') || '{}')); } catch (_){}
+S.ui.min = true; if (PHONE) S.ui.size = 0;
+try { Object.assign(S.ui, JSON.parse(localStorage.getItem('yurtSteppe.ui2') || '{}')); } catch (_){}
 function layout(save){
-  const z = SIZES[S.ui.size], narrow = innerWidth <= 760, pw = S.ui.min ? 40 : z.w, st = document.body.style;
+  const z = SIZES[S.ui.size], narrow = innerWidth <= 760, pw = S.ui.min ? 0 : z.w, st = document.body.style;
   document.body.classList.toggle('dockL', S.ui.side === 'L'); document.body.classList.toggle('dockR', S.ui.side === 'R');
   document.body.classList.toggle('pmin', S.ui.min);
   st.setProperty('--pw', z.w + 'px'); st.setProperty('--fs', z.fs + 'px');
   st.setProperty('--pl', !narrow && S.ui.side === 'L' ? pw + 'px' : '0px'); st.setProperty('--pr', !narrow && S.ui.side === 'R' ? pw + 'px' : '0px');
-  st.setProperty('--pb', narrow ? (S.ui.min ? '44px' : '46vh') : '0px');
+  st.setProperty('--pb', narrow && !S.ui.min ? '46vh' : '0px');
+  $('bCtl').classList.toggle('on', !S.ui.min); $('bCtl').setAttribute('aria-expanded', !S.ui.min);
   ['dropL', 'dropR'].forEach(id => $(id).style.width = z.w + 'px');
   const toward = (S.ui.side === 'L') !== S.ui.min; // arrow points the way the panel will move
   $('pMin').textContent = narrow ? (S.ui.min ? '⌃' : '⌄') : (toward ? '‹' : '›');
   $('pMin').setAttribute('aria-expanded', !S.ui.min); $('pMin').setAttribute('aria-label', S.ui.min ? 'Expand panel' : 'Collapse panel');
   $('pSmall').disabled = S.ui.size === 0; $('pBig').disabled = S.ui.size === SIZES.length - 1;
-  if (save) try { localStorage.setItem('yurtSteppe.ui', JSON.stringify(S.ui)); } catch (_){}  // only what the viewer chose
+  if (save) try { localStorage.setItem('yurtSteppe.ui2', JSON.stringify(S.ui)); } catch (_){}  // only what the viewer chose
 }
 const setMin = m => { S.ui.min = m; layout(true); };
 $('pMin').onclick = e => { e.stopPropagation(); setMin(!S.ui.min); };
+$('bCtl').onclick = () => setMin(!S.ui.min);
 $('pSmall').onclick = e => { e.stopPropagation(); S.ui.size = Math.max(0, S.ui.size - 1); layout(true); };
 $('pBig').onclick = e => { e.stopPropagation(); S.ui.size = Math.min(SIZES.length - 1, S.ui.size + 1); layout(true); };
 $('pSide').onclick = e => { e.stopPropagation(); S.ui.side = S.ui.side === 'L' ? 'R' : 'L'; layout(true); };
@@ -1017,7 +1044,7 @@ async function initMedia(){
   rr('uRDoor', MEDIA.door.rect); rr('uRHorse', MEDIA.horse.rect); rr('uRTreeB', MEDIA.treeB.rect); rr('uRTreeW', MEDIA.treeW.rect); rr('uRRiv', MEDIA.rivC.rect); rr('uRRivF', MEDIA.rivF.rect); rr('uRSky', MEDIA.sky.rect);
   up(3, await buildMask2());
   for (const k of ['rivC','rivF','sky']) V[k] = new Looper(MEDIA[k]);
-  V.treeB = mkVid(MEDIA.treeB.src, true); V.treeW = mkVid(MEDIA.treeW.src, true); V.treeMix = 0;
+  V.treeB = mkVid(MEDIA.treeB.src, true); V.treeB.preload = 'none'; V.treeW = mkVid(MEDIA.treeW.src, true); V.treeMix = 1;
   V.door = mkVid(MEDIA.door.src); V.horse = mkVid(MEDIA.horse.src); V.rain = mkVid(MEDIA.rain.src, true);
   V.horse.addEventListener('ended', () => V.horsePlaying = false);
   const still = (f, unit, flag) => loadImg('assets/images/' + f).then(i => { up(unit, i); gl.useProgram(prog); gl.uniform1f(U[flag], 1); }).catch(e => console.warn(f, e));
@@ -1027,11 +1054,11 @@ async function initMedia(){
 const full = v => { const b = v.buffered; return v.duration > 0 && b.length > 0 && b.end(b.length - 1) >= v.duration - .25; };
 // small badge while the clips stream in (slow links can take a minute or two)
 function loadBadge(){
-  const vids = [V.door, V.horse, V.rain, V.treeB, V.treeW, V.sky?.v[0], V.rivC?.v[0], V.rivF?.v[0]].filter(Boolean);
+  const vids = [V.door, V.horse, V.rain, V.treeW, V.sky?.v[0], V.rivC?.v[0], V.rivF?.v[0]].filter(Boolean);
   let have = 0; for (const v of vids){ const b = v.buffered; have += v.readyState >= 4 ? 1 : v.duration > 0 && b.length ? Math.min(1, b.end(b.length - 1)/v.duration) : 0; }
   const pc = Math.round(have/vids.length*100), el = $('vload');
   if (pc >= 99){ el.classList.remove('on'); return true; }
-  el.style.setProperty('--p', Math.max(12, pc)); el.classList.add('on'); return false;
+  el.style.setProperty('--p', Math.max(12, pc)); el.classList.toggle('on', !$('loading')); return false;
 }
 function horseGo(){
   if (!V.on || V.horsePlaying) return false;
@@ -1050,7 +1077,7 @@ function mediaFrame(dt){
   if (okC) up(8, V.rivC.c); if (okF) up(9, V.rivF.c);
   ease('riv', (!needC || okC) && (!needF || okF) ? 1 : 0);
   // tree: one clip at a time (breeze or strong wind) — a short dissolve only when the wind crosses over
-  const calm = S.wind < .08, wantW = S.wind >= .6;
+  const calm = S.wind < .6, wantW = true;  // the tree only moves in a strong wind
   V.treeMix += Math.max(-dt/.5, Math.min(dt/.5, (wantW ? 1 : 0) - V.treeMix));
   const tv = (v, need, unit) => { if (!need){ if (!v.paused) v.pause(); return true; }
     if (v.paused) v.play().catch(() => {}); if (v.readyState < 2) return false; up(unit, v); return true; };
@@ -1105,7 +1132,7 @@ async function loadBufs(){
   await Promise.all(files.map(async f => {
     try { const r = await fetch('assets/audio/' + f); BUF[f] = await AC.decodeAudioData(await r.arrayBuffer()); }
     catch (e) { console.warn('audio', f, e); }
-    done++; $('bSound').textContent = '⏳ ' + Math.round(done/files.length*100) + '%';
+    done++;
   }));
 }
 // endless ambience: overlapping copies of the clips with crossfades, so the seam is never heard
@@ -1142,7 +1169,7 @@ async function toggleAudio(){
     A.fire = makeLoop(SND.fire, A.fireF);
     A.loading = false; A.on = true;
   } else { A.on = !A.on; A.on ? AC.resume() : AC.suspend(); }
-  $('bSound').textContent = A.on ? 'Sound on' : 'Sound off'; $('bSound').classList.toggle('on', A.on);
+  $('bSound').textContent = A.on ? 'Audio on' : 'Audio off'; $('bSound').classList.toggle('on', A.on);
   audioUpdate();
 }
 function audioUpdate(){ if (!AC || !A.on || A.loading) return; const t = AC.currentTime, set = (n, v) => n.gain.setTargetAtTime(v, t, .5);
@@ -1189,14 +1216,15 @@ new ResizeObserver(() => W && resize()).observe($('stage'));
   gl.uniform2f(U.uSpill, SCENE.doorSpill[0]/W0, SCENE.doorSpill[1]/H0);
   const dr = SCENE.door; gl.uniform4f(U.uDoorR, dr[0]/W0, dr[1]/H0, dr[2]/W0, dr[3]/H0);
   resize(); renderLights(); renderSwatches(); syncUI();
-  $('loading').remove();
+  const bootT = performance.now(), bootDone = () => { const l = $('loading'); if (!l || l.classList.contains('out')) return; l.classList.add('out'); setTimeout(() => l.remove(), 1300); };
+  if (qs.has('novid')) bootDone();
   if (!qs.has('novid')) initMedia().catch(e => console.warn('media', e));
   window.__scene = { S, lightning, V, actions, syncUI, allOff, relight, renderLights };
   A.auto = true; toggleAudio();  // sound is on unless the viewer turns it off
   const wake = () => { if (AC && A.on && AC.state !== 'running') AC.resume(); if (AC && AC.state === 'running'){ A.auto = false; for (const e of ['pointerdown','touchend','keydown']) removeEventListener(e, wake, true); } };
   for (const e of ['pointerdown','touchend','keydown']) addEventListener(e, wake, true);
 
-  const t0 = performance.now(); let prev = t0;
+  const t0 = performance.now(); let prev = t0, fpsN = 0, fpsT = t0;
   const clock = $('clock');
   (function frame(now){
     const t = (now - t0)/1000, dt = Math.min(.1, (now - prev)/1000); prev = now;
@@ -1209,7 +1237,10 @@ new ResizeObserver(() => W && resize()).observe($('stage'));
     if (!V.on || V.rivReady) S.flow += Math.max(-dt/8, Math.min(dt/8, S.flowGoal - S.flow));
     S.flowT += dt*(.4 + S.flow*1.8); gl.uniform1f(U.uFT, S.flowT); gl.uniform1f(U.uFlow, S.flow);
     if (Math.random() < dt/30) actions.horse();
-    if (V.on){ mediaFrame(dt); if (!V.loaded && (V.lt = (V.lt || 0) + dt) > .5){ V.lt = 0; V.loaded = loadBadge(); } }
+    if (V.on){ mediaFrame(dt); if (!V.loaded && (V.lt = (V.lt || 0) + dt) > .5){ V.lt = 0; V.loaded = loadBadge(); if (V.loaded) bootDone(); } }
+    if (now - bootT > 45000) bootDone();
+    fpsN++; if (now - fpsT > 1000){ $('fps').textContent = Math.round(fpsN*1000/(now - fpsT)) + ' fps'; fpsN = 0; fpsT = now;
+      $('utc').textContent = new Date().toISOString().slice(0, 19).replace('T', ' ') + ' UTC'; }
     gl.uniform2f(U.uRes, W, H); gl.uniform2f(U.uMouse, camX(), mouse[1]);
     gl.uniform1f(U.uT, t); gl.uniform1f(U.uPar, S.par); gl.uniform1f(U.uRain, S.rain); gl.uniform1f(U.uWind, S.wind);
     gl.uniform1f(U.uFog, S.fog); gl.uniform1f(U.uNight, S.night); gl.uniform1f(U.uFire, S.fire); gl.uniform1f(U.uDoor, S.door);
