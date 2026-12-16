@@ -226,7 +226,7 @@ body.immersive #exitImm{display:block}
     <div class="row"><label for="sRain">Rain</label><input id="sRain" type="range" min="0" max="1" step=".01"><span></span></div>
     <div class="row"><label for="sFog">Fog</label><input id="sFog" type="range" min="0" max="1" step=".01"><span></span></div>
     <div class="row"><label for="sWind">Wind</label><input id="sWind" type="range" min="0" max="1" step=".01"><span></span></div>
-    <div class="row"><label for="sTod">Time</label><input id="sTod" type="range" min="0" max="1" step=".01"><span></span></div>
+    <div class="row"><label>Time</label><div class="seg" role="group" aria-label="Time of day" style="grid-template-columns:1fr 1fr"><button id="tDay">Day</button><button id="tNight">Night</button></div><span></span></div>
     <div class="row"><label>River</label><div class="seg" role="group" aria-label="River" style="grid-template-columns:1fr 1fr"><button id="rCalm">Calm</button><button id="bRiver">Rapid</button></div><span></span></div>
 
     <h3>Camera</h3>
@@ -310,7 +310,7 @@ uniform sampler2D uImg, uDepth, uMask;
 uniform vec2 uRes, uMouse, uChim, uSpill;
 uniform vec4 uDoorR;
 uniform float uFT, uFlow;
-uniform float uDawn, uT, uPar, uRain, uWind, uFog, uNight, uFire, uDoor, uSmoke, uFlash, uCam, uShowDepth;
+uniform float uT, uPar, uRain, uWind, uFog, uNight, uFire, uDoor, uSmoke, uFlash, uCam, uShowDepth;
 uniform int uNL; uniform vec4 uL[${MAXL}]; uniform vec3 uLC[${MAXL}];
 uniform vec4 uOrb; uniform vec3 uOrbC; uniform float uOrbOn, uOrbR, uShad; // light orb: xy scene uv, z depth (1 = near), w brightness
 uniform sampler2D uMask2, uDoorV, uHorseV, uTreeB, uTreeW, uRivC, uRivF, uSkyV, uRainV, uWetI, uFlashI, uBoltI, uFireOff;
@@ -461,18 +461,18 @@ void main(){
     // current frame is darker than the plate — wet ground in heavy rain, the door clip's open leaves
     vec3 pl = texture(uImg, p).rgb, off = texture(uFireOff, p).rgb;
     vec3 k = mix(vec3(1.), clamp((off + .015) / (pl + .015), 0., 1.), m.a);
-    // the open doorway in the clip shows a lit room; with the fire out the room goes dark
-    // only where the clip is brighter than the plate (the lit room behind the open door), not the whole soft mask
-    float lit = clamp((dot(pl, vec3(.3,.59,.11)) + .02) / (lumI + .02), 0., 1.);
-    k *= mix(1., lit * .7, m2.r * uWDoor * smoothstep(.02, .3, lumI - dot(pl, vec3(.3,.59,.11))));
-    col = img * mix(k, vec3(1.), uFire * flick);
+    // the door clip is filmed with the fire burning: its open doorway is a lit room and the ground in front
+    // carries its glow. With the fire out, show the fire-out photo there, and a dark room inside the doorway.
+    vec2 dq0 = (p - uDoorR.xy) / (uDoorR.zw - uDoorR.xy);
+    float inDoor = smoothstep(0.,.06,dq0.x)*smoothstep(1.,.94,dq0.x)*smoothstep(0.,.04,dq0.y)*smoothstep(1.,.97,dq0.y);
+    float dw = m2.r * uWDoor * smoothstep(.05, .5, uDoor);
+    vec3 room = vec3(lumI) * vec3(.75,.8,.95) * .16;            // the open doorway, unlit
+    vec3 offC = mix(img * k, mix(off, room, inDoor), dw);
+    col = mix(offC, img, uFire * flick);
   }
 
   // night grade
   col *= mix(vec3(1.), vec3(.42,.5,.68), uNight);
-  // dawn: warm the whole frame a little and light the horizon pink-gold
-  col *= mix(vec3(1.), vec3(1.1,.95,.88), uDawn);
-  col += uDawn * vec3(.32,.16,.08) * sky * smoothstep(.1, .5, p.y);
 
   vec3 n = normalAt(p);
   vec3 warmC = vec3(1.,.55,.22);
@@ -659,7 +659,7 @@ gl.useProgram(prog);
 const vb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vb);
 gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1,1,-1,-1,1,1,1]), gl.STATIC_DRAW);
 const aLoc = gl.getAttribLocation(prog, 'a'); gl.enableVertexAttribArray(aLoc); gl.vertexAttribPointer(aLoc, 2, gl.FLOAT, false, 0, 0);
-const U = {}; ['uDawn','uShad','uOrb','uOrbC','uOrbOn','uOrbR','uFireOff','uFireOffOn','uRainAmt','uRRivF','uMask2','uDoorV','uHorseV','uTreeB','uTreeW','uRivC','uRivF','uSkyV','uRainV','uWetI','uFlashI','uBoltI','uRDoor','uRHorse','uRTreeB','uRTreeW','uRRiv','uRSky','uWDoor','uWHorse','uWTree','uStrong','uWRiv','uFast','uWSky','uHeavy','uRainVOn','uWetOn','uFlashOn','uBoltB','uBoltX','uDoorVid','uFT','uFlow','uImg','uDepth','uMask','uRes','uMouse','uChim','uSpill','uDoorR','uT','uPar','uRain','uWind','uFog','uNight','uFire','uDoor','uSmoke','uFlash','uCam','uShowDepth','uNL','uL','uLC']
+const U = {}; ['uShad','uOrb','uOrbC','uOrbOn','uOrbR','uFireOff','uFireOffOn','uRainAmt','uRRivF','uMask2','uDoorV','uHorseV','uTreeB','uTreeW','uRivC','uRivF','uSkyV','uRainV','uWetI','uFlashI','uBoltI','uRDoor','uRHorse','uRTreeB','uRTreeW','uRRiv','uRSky','uWDoor','uWHorse','uWTree','uStrong','uWRiv','uFast','uWSky','uHeavy','uRainVOn','uWetOn','uFlashOn','uBoltB','uBoltX','uDoorVid','uFT','uFlow','uImg','uDepth','uMask','uRes','uMouse','uChim','uSpill','uDoorR','uT','uPar','uRain','uWind','uFog','uNight','uFire','uDoor','uSmoke','uFlash','uCam','uShowDepth','uNL','uL','uLC']
   .forEach(k => U[k] = gl.getUniformLocation(prog, k));
 
 function tex(unit, src){
@@ -911,7 +911,7 @@ function setRiver(goal){ S.flowGoal = goal; syncUI(); }
 let PLAY = null;
 const cap = $('cap');
 // share: the current scene settings written into the link
-const SHARE = { rain:'r', wind:'w', fog:'f', tod:'t', flowGoal:'river', camMode:'cam', par:'p', fire:'fire', doorT:'door', smokeT:'smoke' };
+const SHARE = { rain:'r', wind:'w', fog:'f', night:'n', flowGoal:'river', camMode:'cam', par:'p', fire:'fire', doorT:'door', smokeT:'smoke' };
 function shareURL(){
   const q = new URLSearchParams();
   for (const [k, a] of Object.entries(SHARE)) q.set(a, +(+S[k]).toFixed(2));
@@ -921,7 +921,7 @@ function applyShared(qs){
   let any = false;
   for (const [k, a] of Object.entries(SHARE)) if (qs.has(a)){ const v = +qs.get(a); if (isFinite(v)){ S[k] = v; any = true; } }
   if (!any) return;
-  if (qs.has('t')) setTod(Math.max(0, Math.min(1, S.tod)));
+  if (qs.has('t')) setTod(+qs.get('t'), 1);
   if (qs.has('river')) setRiver(S.flowGoal > .6 ? .9 : .3);
   S.door = S.doorT; S.smoke = S.smokeT; S.auto = false; syncUI();
 }
@@ -966,17 +966,15 @@ function stopPlay(quiet){ if (PLAY){ PLAY.forEach(clearTimeout); PLAY = null; } 
 // ---------- controls ----------
 const sliders = { sRain:'rain', sWind:'wind', sFog:'fog', sPar:'par' };
 const orbSliders = { sOrbI:'i', sOrbR:'r', sOrbZ:'z', sShad:'sh' };
-// time of day: 0 dusk (the photo as shot) · .5 deep night · 1 dawn
-const todNight = t => t < .5 ? .18 + (t/.5)*.62 : .8 - ((t-.5)/.5)*.72;
-const todName = t => t < .2 ? 'Dusk' : t < .4 ? 'Evening' : t < .62 ? 'Night' : t < .82 ? 'Before dawn' : 'Dawn';
-function setTod(t){ S.tod = t; S.night = todNight(t); }
-$('sTod').addEventListener('input', () => { setTod(+$('sTod').value); syncUI(); });
+// time: the photo as shot (day) or the night grade; tod 0 / 1
+function setTod(t, ms = 1600){ S.tod = t > .5 ? 1 : 0; tween(() => S.night, v => S.night = v, S.tod ? .72 : .18, ms, 0); syncUI(); }
+$('tDay').onclick = () => setTod(0); $('tNight').onclick = () => setTod(1);
 for (const [id, k] of Object.entries(sliders)){ const el = $(id); el.addEventListener('input', () => { S[k] = +el.value; syncUI(); }); }
 for (const [id, k] of Object.entries(orbSliders)){ const el = $(id); el.addEventListener('input', () => { S.orb[k] = +el.value; if (!S.orb.on) S.orb.on = true; syncUI(); }); }
 function syncUI(){
   const put = (el, v, txt) => { if (document.activeElement !== el) el.value = v; fill(el); el.nextElementSibling.textContent = txt; };
   for (const [id, k] of Object.entries(sliders)) put($(id), S[k], Math.round(S[k]*100));
-  put($('sTod'), S.tod, todName(S.tod).split(' ')[0].slice(0,5).toUpperCase());
+  const nightOn = S.night > .45; $('tNight').classList.toggle('on', nightOn); $('tDay').classList.toggle('on', !nightOn);
   for (const [id, k] of Object.entries(orbSliders)) put($(id), S.orb[k], Math.round(S.orb[k]*100));
   syncLights();
   $('tSmoke').classList.toggle('on', S.smokeT > .5); $('bOrb').classList.toggle('on', S.orb.on);
@@ -1360,7 +1358,7 @@ new ResizeObserver(() => W && resize()).observe($('stage'));
       $('utc').textContent = new Date().toISOString().slice(0, 19).replace('T', ' ') + ' UTC'; }
     gl.uniform2f(U.uRes, W, H); gl.uniform2f(U.uMouse, camX(), mouse[1]);
     gl.uniform1f(U.uT, t); gl.uniform1f(U.uPar, S.par); gl.uniform1f(U.uRain, S.rain); gl.uniform1f(U.uWind, S.wind);
-    gl.uniform1f(U.uFog, S.fog); gl.uniform1f(U.uNight, S.night); gl.uniform1f(U.uDawn, Math.max(0, Math.min(1, (S.tod - .62) / .3))); gl.uniform1f(U.uFire, S.fire); gl.uniform1f(U.uDoor, S.door);
+    gl.uniform1f(U.uFog, S.fog); gl.uniform1f(U.uNight, S.night); gl.uniform1f(U.uFire, S.fire); gl.uniform1f(U.uDoor, S.door);
     gl.uniform1f(U.uSmoke, S.smoke); gl.uniform1f(U.uFlash, S.flash); gl.uniform1f(U.uCam, S.camMode); gl.uniform1f(U.uShowDepth, S.depth || 0);
     const L = new Float32Array(MAXL*4), LC = new Float32Array(MAXL*3);
     S.lamps.forEach((l, i) => { L.set([l.u, l.v, l.d, l.i], i*4); LC.set(hex(l.color), i*3); });
