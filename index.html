@@ -150,8 +150,8 @@ body.pmin #panel{display:none}
 .dotr{background:var(--em);box-shadow:0 0 8px var(--em)}
 #loading{background:radial-gradient(ellipse at 50% 46%,#0d0e10 0%,#000 70%);gap:22px}
 #loading .ttl{font:400 12px/1 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.62em;text-transform:uppercase;color:rgba(255,255,255,.86);padding-left:.62em}
-#loading .ttl .dotr{width:5px;height:5px;margin-right:16px;animation:pulse 1.8s ease-in-out infinite}
-@keyframes pulse{50%{opacity:.35}}
+#loading .ttl .dotr{width:5px;height:5px;margin-right:16px;animation:dotBlink 1.8s ease-in-out infinite}
+@keyframes dotBlink{50%{opacity:.35}}
 #loading .ln{width:180px;height:1px;background:rgba(255,255,255,.1);overflow:hidden}
 #loading .ln i{display:block;height:100%;width:4%;background:linear-gradient(90deg,rgba(240,163,94,.3),var(--em));box-shadow:0 0 6px var(--em);transition:width .6s ease}
 #bar{--bb:36px;height:36px;background:linear-gradient(#08090b,#030304);border-top:1px solid var(--hl);gap:4px;font-size:10px;letter-spacing:.14em}
@@ -189,9 +189,24 @@ body.immersive #bar,body.immersive #panel{display:none}
 body.immersive #stage{left:0!important;right:0!important;bottom:0!important}
 body.immersive #exitImm{display:block}
 @media (max-width:440px){ #bar .grp{display:none} #bar .k{padding:0 7px;letter-spacing:.08em} }
+/* ===== glass backdrop for the drawer and bar: a blurred copy of the scene shows through, no frames ===== */
+#amb{position:fixed;inset:-80px;z-index:0;background:url(plate.jpg) center/cover;filter:blur(50px) saturate(1.3) brightness(.5);pointer-events:none}
+#stage{z-index:1}
+#panel,#bar{background:linear-gradient(180deg,rgba(255,255,255,.055),rgba(255,255,255,.015)),rgba(6,7,10,.52)!important;-webkit-backdrop-filter:blur(28px) saturate(1.5);backdrop-filter:blur(28px) saturate(1.5);border:0!important;box-shadow:none}
+#panel header{border-bottom:0}
+/* ===== hotspots: a small bright point with a thin breathing ring ===== */
+.hs{width:26px;height:26px;margin:-13px 0 0 -13px}
+.hs .tip{display:none}
+.hs::before{inset:9.5px;background:#fff;box-shadow:0 0 0 1.5px rgba(0,0,0,.28),0 0 8px 1px rgba(255,236,210,.85);transition:transform .18s ease}
+.hs::after{inset:5px;border:1px solid rgba(255,255,255,.7);animation:hsRing 2.6s ease-out infinite}
+@keyframes hsRing{0%{transform:scale(.7);opacity:.9}70%{transform:scale(1.35);opacity:0}100%{transform:scale(1.35);opacity:0}}
+.hs:hover::before,.hs:focus-visible::before{transform:scale(1.4)}
+.hs.tap::before{animation:hsTap .45s ease-out}
+@keyframes hsTap{0%{transform:scale(1)}35%{transform:scale(1.9);background:var(--em)}100%{transform:scale(1)}}
 </style>
 </head>
 <body>
+<div id="amb" aria-hidden="true"></div>
 <div id="stage"><div id="wrap">
   <canvas id="gl"></canvas>
   <div id="hud"><div class="tr"><span class="rec"></span>CAM 04 · YURT STEPPE<br><span id="clock"></span></div></div>
@@ -647,42 +662,29 @@ void main(){
     col *= .985 + .015*sin(vUv.y*uRes.y*1.7);
   }
   if (uCam > 2.5){
-    // cinema: anamorphic widescreen. Teal-and-amber grade on a filmic curve, red halation round the fire,
-    // a horizontal lens streak through the doorway, slight colour fringing at the edges, 24 fps grain and
-    // gate flicker, a deep vignette, 2.39:1 bars.
-    vec2 vq = vUv - .5;
-    float edge = dot(vq, vq);
-    // colour fringing toward the edges, taken from the plate only where no clip is playing
-    vec2 ca = vq * .003 * edge * 4.;
-    float clipK = 1. - clamp(m2.r*uWDoor + m2.g*uWHorse + m2.b*uWTree + m.r*uWRiv, 0., 1.);
-    vec3 pc = texture(uImg, p).rgb;
-    col.r += (texture(uImg, p + ca).r - pc.r) * clipK;
-    col.b += (texture(uImg, p - ca).b - pc.b) * clipK;
-    // halation: the bright plate around this point, blurred, bleeds red-orange into the film
-    float hb = 0.;
-    for (int k = 0; k < 8; k++){ float a = float(k)*.785398; vec2 o = vec2(cos(a)/AR, sin(a)) * .012;
-      vec3 t = texture(uImg, p + o).rgb; hb += max(t.r - .55, 0.) * smoothstep(.02, .12, t.r - t.b); }   // only warm highlights: fire, not the sky
-    hb *= mix(1., uFire, m.a) / 8.;
-    col += vec3(1., .3, .1) * hb * 2.2;
-    // anamorphic streak through the doorway light
-    vec2 dcn = (uDoorR.xy + uDoorR.zw) * .5;
-    float sy = (p.y - dcn.y) * 90., sx = abs(p.x - dcn.x) * 2.6;
-    col += vec3(.45, .62, 1.) * exp(-sy*sy) * exp(-sx*3.) * .32 * uFire * (.35 + .65*uDoor);
-    for (int i=0;i<${MAXL};i++){ if (i>=uNL) break; vec4 l = uL[i]; float ly = (p.y - l.y)*110.;
-      col += uLC[i] * exp(-ly*ly) * exp(-abs(p.x - l.x)*7.) * .25 * l.w; }
-    // grade
-    vec3 x = pow(max(col, 0.), vec3(2.2)) * 1.25;                   // the curve works on linear light
-    col = pow((x*(2.51*x + .03)) / (x*(2.43*x + .59) + .14), vec3(1./2.2));
+    // cinema: a quiet film print. Colour stays close to the photo (no heavy teal/orange, no extra saturation):
+    // a soft filmic shoulder, a faint warm-highlight / cool-shadow split, gentle glow round the fire,
+    // organic grain that changes at 24 fps, a light vignette and 2.39:1 bars.
+    vec2 vq = vUv - .5; float edge = dot(vq, vq);
+    vec3 x = pow(max(col, 0.), vec3(2.2));
+    x = (x*(2.51*x + .03)) / (x*(2.43*x + .59) + .14) * 1.06;
+    col = pow(x, vec3(1./2.2));
     float L = dot(col, vec3(.299,.587,.114));
-    col = mix(col * vec3(.86, 1.0, 1.1), col * vec3(1.12, .98, .84), smoothstep(.12, .62, L));
-    col = mix(vec3(L), col, 1.12);
-    col = col * .96 + .018;                                          // lifted, milky blacks of a print
-    // gate flicker, grain at 24 fps, vignette
+    col *= mix(vec3(.97, 1., 1.03), vec3(1.03, 1., .97), smoothstep(.15, .65, L));
+    col = mix(vec3(L), col, .94);                                         // a touch less saturated than the photo
+    // soft glow round warm highlights (fire, lit doorway)
+    float hb = 0.;
+    for (int k = 0; k < 8; k++){ float a = float(k)*.785398; vec2 o = vec2(cos(a)/AR, sin(a)) * .01;
+      vec3 t = texture(uImg, p + o).rgb; hb += max(t.r - .6, 0.) * smoothstep(.03, .14, t.r - t.b); }
+    col += vec3(1., .45, .2) * hb / 8. * mix(1., uFire, m.a) * 1.1;
+    // film grain: two sizes, stronger in the mids, refreshed 24 times a second
     float fr = floor(uT*24.);
-    col *= 1. + (h1(fr*1.7) - .5) * .025;
-    col += (h2(vUv*uRes*.6 + fr*17.31) - .5) * .05 * (1. - L*.55);
-    col *= 1. - edge*.95;
-    // 2.39:1 letterbox
+    vec2 gp = vUv*uRes;
+    float g1 = h2(floor(gp*.7) + fr*13.17) - .5, g2 = h2(floor(gp*.35) + fr*7.31) - .5;
+    float gm = 4.*L*(1.-L);
+    col += (g1*.6 + g2*.4) * (.055 + .03*gm);
+    col *= 1. + (h1(fr*1.7) - .5) * .012;                               // faint gate flicker
+    col *= 1. - edge*.6;
     float bar = max(0., (1. - AR/2.39) * .5);
     col *= smoothstep(bar - .001, bar + .001, vUv.y) * smoothstep(bar - .001, bar + .001, 1. - vUv.y);
   }
@@ -840,12 +842,12 @@ const actions = {
 const hsEls = SCENE.hotspots.map(h => {
   const b = document.createElement('button'); b.className = 'hs'; b.setAttribute('aria-label', h.t);
   b.innerHTML = `<span class="tip"><b>${h.t}</b><span></span></span>`;
-  b.addEventListener('click', e => { e.stopPropagation(); actions[h.act](); b.querySelector('.tip span').textContent = label[h.act](); b.classList.add('show'); clearTimeout(b._t); b._t = setTimeout(() => b.classList.remove('show'), 1600); });
-  b.addEventListener('mouseenter', () => b.querySelector('.tip span').textContent = label[h.act]());
+  b.addEventListener('click', e => { e.stopPropagation(); actions[h.act](); b.setAttribute('aria-label', h.t + ': ' + label[h.act]()); b.classList.remove('tap'); void b.offsetWidth; b.classList.add('tap'); });
   hsBox.appendChild(b); return [h, b];
 });
 function placeHotspots(){
-  for (const [h, b] of hsEls){ const [x, y] = project(h.x/W0, h.y/H0); b.style.left = (x*100)+'%'; b.style.top = (y*100)+'%'; }
+  const bar = S.camMode === 3 ? (1 - (16/9)/2.39)/2 + .02 : -1;   // cinema bars hide the points under them
+  for (const [h, b] of hsEls){ const [x, y] = project(h.x/W0, h.y/H0); b.style.left = (x*100)+'%'; b.style.top = (y*100)+'%'; b.style.visibility = y < bar || y > 1 - bar ? 'hidden' : ''; }
 }
 
 const PALETTE = ['#ffb066','#ffd9a0','#7fd4ff','#ff6fa8','#9dff8a','#ffffff'];
