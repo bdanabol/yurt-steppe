@@ -189,71 +189,9 @@ body.immersive #bar,body.immersive #panel{display:none}
 body.immersive #stage{left:0!important;right:0!important;bottom:0!important}
 body.immersive #exitImm{display:block}
 @media (max-width:440px){ #bar .grp{display:none} #bar .k{padding:0 7px;letter-spacing:.08em} }
-/* ===== skin 3: liquid glass over a blurred copy of the scene; same ember accent, clearer controls ===== */
-:root{--gl:rgba(18,20,26,.42);--glb:rgba(255,255,255,.14);--gls:inset 0 1px 0 rgba(255,255,255,.16),inset 0 -1px 0 rgba(255,255,255,.04),0 18px 50px rgba(0,0,0,.45);--tx:rgba(255,255,255,.92);--tx2:rgba(255,255,255,.62)}
-body{--bb:58px;background:#05060a}
-#amb{position:fixed;inset:-60px;z-index:0;background:url(plate.jpg) center/cover;filter:blur(48px) saturate(1.35) brightness(.42);transform:scale(1.08);pointer-events:none}
-#stage{z-index:1;top:10px;bottom:var(--bb);left:calc(var(--pl,0px) + 10px);right:calc(var(--pr,0px) + 10px)}
-#wrap{border-radius:14px;overflow:hidden}
-#panel .row .seg{justify-self:stretch;width:100%;box-sizing:border-box}
-#panel .lrow{grid-template-columns:12px 1fr 40% 14px}
-.glass,#bar,#panel{background:linear-gradient(180deg,rgba(255,255,255,.09),rgba(255,255,255,.02) 40%,rgba(0,0,0,.08)),var(--gl)!important;-webkit-backdrop-filter:blur(26px) saturate(1.7);backdrop-filter:blur(26px) saturate(1.7);border:1px solid var(--glb)!important;box-shadow:var(--gls)}
-#bar{left:10px;right:10px;bottom:10px;height:40px;border-radius:14px;padding:0 8px;gap:2px;font-size:11px;letter-spacing:.12em;color:var(--tx)}
-#bar .k{height:28px;border-radius:9px;padding:0 11px;color:var(--tx2);border:0}
-#bar .k:hover{background:rgba(255,255,255,.08);color:#fff}
-#bar .k.on{color:#fff;background:rgba(240,163,94,.22);box-shadow:inset 0 0 0 1px rgba(240,163,94,.5)}
-#bar .grp{border:0;gap:2px;margin:0 4px;padding:0 4px;background:rgba(0,0,0,.18);border-radius:11px;height:32px;align-items:center}
-#bar .scn{letter-spacing:.32em;padding-left:8px}
-#bar .dim{color:rgba(255,255,255,.4)}
-#bar #utc{color:var(--tx2)}
-#panel{top:10px;bottom:var(--bb);width:calc(var(--pw,300px) - 20px);border-radius:18px;padding:14px 16px 20px;font-size:12px;letter-spacing:.06em;color:var(--tx)}
-body.dockL #panel{left:10px}
-body.dockR #panel{right:10px}
-#panel header{border-bottom:1px solid rgba(255,255,255,.1);padding-bottom:12px}
-#panel header b{color:var(--tx);letter-spacing:.3em}
-#panel header button.ic{border-radius:8px;color:var(--tx2)}
-#panel header button.ic:hover{background:rgba(255,255,255,.1);color:#fff}
-#panel h3{color:var(--tx2);font-size:11px;letter-spacing:.26em;margin:20px 0 10px}
-#panel h3::after{background:rgba(255,255,255,.1)}
-#panel .row{min-height:34px;grid-template-columns:31% 1fr 44px;gap:10px}
-#panel .lrow{min-height:34px;grid-template-columns:12px 1fr 45% 16px}
-#panel .lrow .dot{width:11px;height:11px}
-#panel .row label,#panel .lrow label{color:var(--tx);font-size:11px;letter-spacing:.14em}
-#panel .row span:last-child{color:var(--em);font-size:11.5px;font-weight:600}
-#panel button.b,#panel .seg button{border:0;border-radius:10px;background:rgba(255,255,255,.07);color:var(--tx);padding:9px 6px;font-size:10.5px;letter-spacing:.14em;box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
-#panel button.b:hover,#panel .seg button:hover{background:rgba(255,255,255,.13);color:#fff}
-#panel button.b.on,#panel .seg button.on{background:linear-gradient(180deg,rgba(240,163,94,.42),rgba(240,163,94,.22));color:#fff;box-shadow:inset 0 0 0 1px rgba(240,163,94,.65),0 0 14px rgba(240,163,94,.18)}
-#panel .btns,#panel .chips{gap:6px}
-#panel .btns .b+.b,#panel .chips .b+.b{border-left:0}
-#panel .seg{gap:4px;padding:3px;background:rgba(0,0,0,.22);border-radius:12px}
-#panel .seg button{background:transparent;box-shadow:none}
-#panel .seg button+button{border-left:0}
-#panel input[type=range]{height:22px}
-#panel input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:4px;background:linear-gradient(90deg,var(--em) var(--v,50%),rgba(255,255,255,.16) var(--v,50%))}
-#panel input[type=range]::-webkit-slider-thumb{width:16px;height:16px;margin-top:-6px;border-radius:50%;background:#fff;box-shadow:0 0 0 3px rgba(240,163,94,.35),0 2px 6px rgba(0,0,0,.5)}
-#panel input[type=range]::-moz-range-track{height:4px;border-radius:4px;background:rgba(255,255,255,.16)}
-#panel input[type=range]::-moz-range-progress{height:4px;border-radius:4px;background:var(--em)}
-#panel input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;background:#fff}
-#loading{background:radial-gradient(ellipse at 50% 46%,#101116,#030305 75%);inset:0;z-index:7}
-#loading .ln{height:2px;border-radius:2px;width:200px}
-#exitImm{border-radius:10px;background:rgba(18,20,26,.5);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px)}
-body.immersive #stage{top:0;left:0!important;right:0!important}
-body.immersive #wrap{border-radius:0}
-@media (max-width:760px){
-  body{--bb:52px}
-  #stage{top:6px;left:calc(var(--pl,0px) + 6px);right:calc(var(--pr,0px) + 6px)}
-  #bar{left:6px;right:6px;bottom:6px;height:38px}
-  #panel{top:6px;width:calc(var(--pw,200px) - 12px);padding:10px 10px 14px;font-size:10.5px}
-  body.dockL #panel{left:6px}
-  #panel .row{grid-template-columns:36% 1fr 30px;gap:6px}
-  #panel .row label,#panel .lrow label{font-size:9.5px;letter-spacing:.08em}
-  #panel button.b,#panel .seg button{font-size:9.5px;letter-spacing:.06em;padding:8px 2px}
-}
-@media (max-width:440px){ #bar .k{padding:0 8px} }
 </style>
 </head>
 <body>
-<div id="amb" aria-hidden="true"></div>
 <div id="stage"><div id="wrap">
   <canvas id="gl"></canvas>
   <div id="hud"><div class="tr"><span class="rec"></span>CAM 04 · YURT STEPPE<br><span id="clock"></span></div></div>
@@ -396,14 +334,18 @@ float rainL(vec2 uv, float cols, float rows, float L, float spd, float wid, floa
   uv.x -= uv.y * (.06 + uWind*.32); // slants top-left -> bottom-right
   float cx = uv.x*AR*cols; float col = floor(cx); float fx = fract(cx)-.5;
   float r = h1(col*13.7 + seed);
-  float g = uv.y*rows - uT*spd*rows*(.85+.3*r) + r*17.;
+  uv.x += (r - .5) * .004 * uWind;                                 // each column leans a little differently
+  float g = uv.y*rows - uT*spd*rows*(.8+.4*r) + r*17.;
   float cell = floor(g), f = fract(g);
   float r2 = h2(vec2(col, cell) + seed);
-  float on = step(1. - (.08 + uRain*.55), r2);
-  float dx = abs(fx - (r2-.5)*.5);
-  float u = f/L;
-  float s = smoothstep(wid, 0., dx) * step(f, L) * smoothstep(0., .35, u) * smoothstep(1., .7, u);
-  return s * on * (.25 + .75*h1(r2*91.7 + cell));
+  float on = step(1. - (.1 + uRain*.62), r2);
+  float Lr = L * (.55 + .9*h1(r2*37.1 + cell));                     // drops of different lengths
+  float dx = abs(fx - (r2-.5)*.6);
+  float u = f/Lr;
+  // motion-blurred streak: soft across, fading in from the tail and brightest near the falling head
+  float across = exp(-dx*dx / (wid*wid*.35));
+  float along = step(f, Lr) * smoothstep(0., .7, u) * smoothstep(1., .88, u);
+  return across * along * on * (.15 + .85*h1(r2*91.7 + cell));
 }
 // expanding ring ripples, returns (dx,dy,ring)
 vec3 ripples(vec2 uv, float sc, float seed){
@@ -640,14 +582,22 @@ void main(){
     float rl = 0.;
     vec2 u;
     float nearK = 1. - .85*uRainVOn;   // the filmed rain takes over the drops close to the lens
-    u = vUv - off*(.95-FOCUS)*.9; rl += rainL(u, 26., 1.6, .32, 1.9, .035, 1.) * step(d, .95) * 1.0 * nearK;
-    u = vUv - off*(.70-FOCUS)*.9; rl += rainL(u, 55., 3.0, .3, 1.5, .045, 2.) * step(d, .70) * .75 * nearK;
-    u = vUv - off*(.45-FOCUS)*.9; rl += rainL(u, 110., 5., .4, 1.2, .08, 3.) * step(d, .45) * .55;
-    u = vUv - off*(.20-FOCUS)*.9; rl += rainL(u, 220., 9., .35, 1., .1, 4.) * step(d, .20) * .38;
+    // gust sheets: the density drifts across the frame with the wind instead of being even everywhere
+    float gs = fbm(vUv*vec2(2.2, 1.4) + vec2(-uT*(.08 + uWind*.35), -uT*.25));
+    float dens = mix(1., smoothstep(.25, .75, gs)*1.6, .55 + .3*uWind);
+    u = vUv - off*(.95-FOCUS)*.9; rl += rainL(u, 18., 1.1, .45, 2.2, .05, 1.) * step(d, .95) * .55 * nearK;   // near the lens: big, soft, rare
+    u = vUv - off*(.70-FOCUS)*.9; rl += rainL(u, 48., 2.4, .4, 1.7, .05, 2.) * step(d, .70) * .7 * nearK;
+    u = vUv - off*(.45-FOCUS)*.9; rl += rainL(u, 120., 5., .42, 1.35, .08, 3.) * step(d, .45) * .6;
+    u = vUv - off*(.20-FOCUS)*.9; rl += rainL(u, 260., 10., .4, 1.1, .1, 4.) * step(d, .20) * .45;
+    u = vUv - off*(.08-FOCUS)*.9; rl += rainL(u, 480., 18., .38, .95, .12, 5.) * step(d, .08) * .3;     // the far curtain
+    rl *= dens;
     vec3 rc = mix(vec3(.75,.8,.88), vec3(.5,.55,.65), uNight);
     float bgL = dot(col, vec3(.3,.59,.11));
     float sheet = .55 + .9*smoothstep(.4, .75, gustF)*uWind;     // denser sheets of rain ride the gusts
-    col += rc * rl * (.12 + uRain*.16) * sheet * (1.2 - bgL);
+    // the rain veil: far things lose contrast and go grey-blue behind the falling water
+    float veil = uRain * (1. - smoothstep(.05, .6, d)) * (.2 + .15*dens);
+    col = mix(col, vec3(dot(col, vec3(.3,.59,.11))) * .6 + rc * .32, veil * .55);
+    col += rc * rl * (.1 + uRain*.16) * sheet * (1.15 - bgL);
     // splashes on the ground
     vec2 sq = vec2(p.x*AR, p.y*3.) * 70.;
     vec2 sid = floor(sq); vec2 sf = fract(sq);
