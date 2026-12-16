@@ -457,8 +457,15 @@ void main(){
   vec3 col = mix(img, mix(unlit, glow, smoothstep(0., .6, uFire)), warmK);
   if (uFireOffOn > .5){
     // the fire's light is exactly what the plate has and the "fire out" photo lacks
-    vec3 fireL = max(texture(uImg, p).rgb - texture(uFireOff, p).rgb, 0.) * m.a;
-    col = img - fireL + fireL * uFire * flick;
+    // used as a ratio, not subtracted: subtracting went below zero (black patches) wherever the
+    // current frame is darker than the plate — wet ground in heavy rain, the door clip's open leaves
+    vec3 pl = texture(uImg, p).rgb, off = texture(uFireOff, p).rgb;
+    vec3 k = mix(vec3(1.), clamp((off + .015) / (pl + .015), 0., 1.), m.a);
+    // the open doorway in the clip shows a lit room; with the fire out the room goes dark
+    // only where the clip is brighter than the plate (the lit room behind the open door), not the whole soft mask
+    float lit = clamp((dot(pl, vec3(.3,.59,.11)) + .02) / (lumI + .02), 0., 1.);
+    k *= mix(1., lit * .7, m2.r * uWDoor * smoothstep(.02, .3, lumI - dot(pl, vec3(.3,.59,.11))));
+    col = img * mix(k, vec3(1.), uFire * flick);
   }
 
   // night grade
