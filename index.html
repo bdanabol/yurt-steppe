@@ -1332,8 +1332,11 @@ async function toggleAudio(){
     await loadBufs();
     A.master = AC.createGain(); A.master.gain.value = .9; A.master.connect(AC.destination);
     A.brown = brownBuf();
-    for (const k of ['rainFelt','rainGround','riverFast','windLight','windStrong']) A[k] = makeLoop(SND[k], A.master);
-    A.calmF = AC.createBiquadFilter(); A.calmF.type = 'lowpass'; A.calmF.frequency.value = 1400; A.calmF.Q.value = .4; A.calmF.connect(A.master);
+    for (const k of ['riverFast','windLight','windStrong']) A[k] = makeLoop(SND[k], A.master);
+    // rain through a filter that opens with the downpour: a drizzle is soft and dull, a downpour bright and full
+    A.rainF = AC.createBiquadFilter(); A.rainF.type = 'lowpass'; A.rainF.frequency.value = 2500; A.rainF.Q.value = .5; A.rainF.connect(A.master);
+    A.rainFelt = makeLoop(SND.rainFelt, A.rainF); A.rainGround = makeLoop(SND.rainGround, A.rainF);
+    A.calmF = AC.createBiquadFilter(); A.calmF.type = 'lowpass'; A.calmF.frequency.value = 900; A.calmF.Q.value = .4; A.calmF.connect(A.master);
     A.riverCalm = makeLoop(SND.riverCalm, A.calmF);
     { const s = AC.createBufferSource(); s.buffer = A.brown; s.loop = true; const f = AC.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 260;
       A.rumble = AC.createGain(); A.rumble.gain.value = 0; s.connect(f).connect(A.rumble).connect(A.master); s.start(); }
@@ -1346,9 +1349,13 @@ async function toggleAudio(){
   audioUpdate();
 }
 function audioUpdate(){ if (!AC || !A.on || A.loading) return; const t = AC.currentTime, set = (n, v) => n.gain.setTargetAtTime(v, t, .5);
-  const rain = sm(.06, .9, S.rain); set(A.rainFelt, rain*.6); set(A.rainGround, sm(.35, 1, S.rain)*.4);  // silent once the rain stops
+  // rain loudness follows the slider all the way: quiet patter at a drizzle, a roar in a downpour, silent at 0
+  const r = Math.max(0, Math.min(1, S.rain)), on = sm(0, .04, r);
+  set(A.rainFelt, on * (.05 + .5*Math.pow(r, 1.4)));
+  set(A.rainGround, Math.pow(sm(.3, 1, r), 1.5) * .5);
+  A.rainF.frequency.setTargetAtTime(1200 + 10000*r*r, t, .6);
   const fast = sm(.35, .9, S.flow);
-  set(A.riverCalm, .3*(1 - fast));                    // a soft trickle: hiss filtered out so it never sounds like rain
+  set(A.riverCalm, .1*(1 - fast));                    // calm river: a low, quiet murmur
   set(A.riverFast, .7*fast); set(A.rumble, .35*fast);  // a full roar with a low rumble under it
   const strong = sm(.35, .85, S.wind); set(A.windLight, Math.min(1, S.wind*3)*.35*(1-strong)); set(A.windStrong, .55*strong);
   set(A.fire, S.fire*(.18 + .5*S.doorT)); A.fireF.frequency.setTargetAtTime(S.doorT > .5 ? 9000 : 650, t, .6);
