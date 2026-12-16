@@ -230,7 +230,7 @@ body.immersive #exitImm{display:block}
     <div class="row"><label>River</label><div class="seg" role="group" aria-label="River" style="grid-template-columns:1fr 1fr"><button id="rCalm">Calm</button><button id="bRiver">Rapid</button></div><span></span></div>
 
     <h3>Camera</h3>
-    <div class="seg" role="group" aria-label="Camera look" style="grid-template-columns:repeat(4,1fr)"><button data-cam="0">None</button><button data-cam="1">Photo</button><button data-cam="2">CCTV</button><button data-cam="3">Film</button></div>
+    <div class="seg" role="group" aria-label="Camera look" style="grid-template-columns:repeat(4,1fr)"><button data-cam="0">None</button><button data-cam="1">Photo</button><button data-cam="2">CCTV</button><button data-cam="3">Cinema</button></div>
     <div class="row" style="margin-top:6px"><label for="sPar">Parallax</label><input id="sPar" type="range" min="0" max="1" step=".01"><span></span></div>
     <div class="chips"><button class="b" id="tAuto">Auto camera</button><button class="b" id="tHs">Hotspots</button><button class="b" id="tDepth">Depth map</button></div>
   </div>
@@ -637,7 +637,7 @@ void main(){
     vec3 cc = clamp(col, 0., 1.); col = mix(col, cc*cc*(3.-2.*cc), .3);
     col += (h2(vUv*uRes + fract(uT*7.)*91.) - .5) * .02;
   }
-  if (uCam > 1.5){
+  if (uCam > 1.5 && uCam < 2.5){
     float lum = dot(col, vec3(.299,.587,.114));
     col = mix(vec3(lum), col, .86);
     float gr = h2(vUv*uRes + fract(uT*7.)*91.) - .5;
@@ -647,15 +647,44 @@ void main(){
     col *= .985 + .015*sin(vUv.y*uRes.y*1.7);
   }
   if (uCam > 2.5){
-    // film: what a good camera and film stock do, nothing more. A soft filmic tone curve that rolls off the
-    // highlights, a slight warm/cool split, gentle glow round the lights, very fine grain, a light vignette.
-    vec3 x = max(col, 0.) * 1.08;
-    col = (x*(2.51*x + .03)) / (x*(2.43*x + .59) + .14);          // ACES-style shoulder
+    // cinema: anamorphic widescreen. Teal-and-amber grade on a filmic curve, red halation round the fire,
+    // a horizontal lens streak through the doorway, slight colour fringing at the edges, 24 fps grain and
+    // gate flicker, a deep vignette, 2.39:1 bars.
+    vec2 vq = vUv - .5;
+    float edge = dot(vq, vq);
+    // colour fringing toward the edges, taken from the plate only where no clip is playing
+    vec2 ca = vq * .003 * edge * 4.;
+    float clipK = 1. - clamp(m2.r*uWDoor + m2.g*uWHorse + m2.b*uWTree + m.r*uWRiv, 0., 1.);
+    vec3 pc = texture(uImg, p).rgb;
+    col.r += (texture(uImg, p + ca).r - pc.r) * clipK;
+    col.b += (texture(uImg, p - ca).b - pc.b) * clipK;
+    // halation: the bright plate around this point, blurred, bleeds red-orange into the film
+    float hb = 0.;
+    for (int k = 0; k < 8; k++){ float a = float(k)*.785398; vec2 o = vec2(cos(a)/AR, sin(a)) * .012;
+      vec3 t = texture(uImg, p + o).rgb; hb += max(t.r - .55, 0.) * smoothstep(.02, .12, t.r - t.b); }   // only warm highlights: fire, not the sky
+    hb *= mix(1., uFire, m.a) / 8.;
+    col += vec3(1., .3, .1) * hb * 2.2;
+    // anamorphic streak through the doorway light
+    vec2 dcn = (uDoorR.xy + uDoorR.zw) * .5;
+    float sy = (p.y - dcn.y) * 90., sx = abs(p.x - dcn.x) * 2.6;
+    col += vec3(.45, .62, 1.) * exp(-sy*sy) * exp(-sx*3.) * .32 * uFire * (.35 + .65*uDoor);
+    for (int i=0;i<${MAXL};i++){ if (i>=uNL) break; vec4 l = uL[i]; float ly = (p.y - l.y)*110.;
+      col += uLC[i] * exp(-ly*ly) * exp(-abs(p.x - l.x)*7.) * .25 * l.w; }
+    // grade
+    vec3 x = pow(max(col, 0.), vec3(2.2)) * 1.25;                   // the curve works on linear light
+    col = pow((x*(2.51*x + .03)) / (x*(2.43*x + .59) + .14), vec3(1./2.2));
     float L = dot(col, vec3(.299,.587,.114));
-    col *= mix(vec3(.97,1.,1.03), vec3(1.03,1.,.97), smoothstep(.15, .6, L));
-    col += max(col - .7, 0.) * vec3(1.,.8,.65) * .25;
-    vec2 vq = vUv - .5; col *= 1. - dot(vq, vq)*.5;
-    col += (h2(vUv*uRes + fract(uT*24.)*91.) - .5) * .022 * (1. - L*.6);
+    col = mix(col * vec3(.86, 1.0, 1.1), col * vec3(1.12, .98, .84), smoothstep(.12, .62, L));
+    col = mix(vec3(L), col, 1.12);
+    col = col * .96 + .018;                                          // lifted, milky blacks of a print
+    // gate flicker, grain at 24 fps, vignette
+    float fr = floor(uT*24.);
+    col *= 1. + (h1(fr*1.7) - .5) * .025;
+    col += (h2(vUv*uRes*.6 + fr*17.31) - .5) * .05 * (1. - L*.55);
+    col *= 1. - edge*.95;
+    // 2.39:1 letterbox
+    float bar = max(0., (1. - AR/2.39) * .5);
+    col *= smoothstep(bar - .001, bar + .001, vUv.y) * smoothstep(bar - .001, bar + .001, 1. - vUv.y);
   }
   if (uShowDepth > .5) col = uShowDepth > 1.5 ? normalAt(c)*.5 + .5 : vec3(texture(uDepth, vUv).r);
   o = vec4(clamp(col, 0., 1.), 1.);
@@ -790,7 +819,7 @@ const RAIN_STEPS = [[.25,'Drizzle'],[.55,'Steady rain'],[1,'Downpour'],[0,'Rain 
 const WIND_STEPS = [[.35,'Light wind'],[.85,'Strong wind'],[.05,'Still air']];
 const FLOW_STEPS = [[.3,'Calm river'],[.9,'Rapid river']];
 const label = {
-  door: () => S.fire < .05 ? 'Fire out' : S.doorT > .5 ? 'Door open' : 'Door shut',
+  door: () => S.doorT > .5 ? 'Door open' : 'Door shut',
   smoke: () => S.smokeT > .5 ? 'Smoke rising' : 'No smoke',
   bolt: () => 'Strike lightning',
   horse: () => 'Grazing, snorting',
@@ -799,7 +828,7 @@ const label = {
   wind: () => (WIND_STEPS.find(r => Math.abs(r[0]-S.wind) < .02) || [0, 'Wind'])[1],
 };
 const actions = {
-  door(){ if (S.fire < .05){ S.fire = 1; setDoor(0); } else if (S.doorT < .5) setDoor(1); else { setDoor(0); S.fire = 0; } syncUI(); },
+  door(){ if (S.doorT < .5){ if (S.fire < .05) S.fire = 1; setDoor(1); } else setDoor(0); syncUI(); },
   horse(){ const film = horseGo(); if (!film && V.horsePlaying) return;
     playOnce(SND.snort, .9, film ? 1.7 : 0); if (Math.random() < .5) playOnce(SND.steps, .55, film ? 3 : .8); },
   smoke(){ S.smokeT = S.smokeT > .5 ? 0 : 1; syncUI(); },
