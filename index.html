@@ -145,6 +145,49 @@ body.pmin #panel{display:none}
 #panel input[type=range]::-moz-range-thumb{width:9px;height:9px;border-radius:1px}
 #panel .hint{color:rgba(255,255,255,.32);text-transform:none;letter-spacing:.02em;line-height:1.5}
 @media (max-width:760px){ #pSmall,#pBig,#pSide{display:none} #panel{padding:8px 8px 12px;font-size:9.5px;letter-spacing:.02em} #panel button.b,#panel .seg button{letter-spacing:.04em;padding:6px 2px} #panel .lrow{grid-template-columns:10px 1fr 38% 12px} #panel .row{grid-template-columns:38% 1fr 22px;gap:5px} #panel .lrow{gap:5px} }
+/* ===== skin 2: ember on black — hairlines, numbered sections, warm accent ===== */
+:root{--em:#f0a35e;--em2:rgba(240,163,94,.16);--hl:rgba(255,255,255,.08);--tx:rgba(255,255,255,.82);--tx2:rgba(255,255,255,.42)}
+.dotr{background:var(--em);box-shadow:0 0 8px var(--em)}
+#loading{background:radial-gradient(ellipse at 50% 46%,#0d0e10 0%,#000 70%);gap:22px}
+#loading .ttl{font:400 12px/1 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.62em;text-transform:uppercase;color:rgba(255,255,255,.86);padding-left:.62em}
+#loading .ttl .dotr{width:5px;height:5px;margin-right:16px;animation:pulse 1.8s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.35}}
+#loading .ln{width:180px;height:1px;background:rgba(255,255,255,.1);overflow:hidden}
+#loading .ln i{display:block;height:100%;width:4%;background:linear-gradient(90deg,rgba(240,163,94,.3),var(--em));box-shadow:0 0 6px var(--em);transition:width .6s ease}
+#bar{--bb:36px;height:36px;background:linear-gradient(#08090b,#030304);border-top:1px solid var(--hl);gap:4px;font-size:10px;letter-spacing:.14em}
+#bar .k{height:24px;border:1px solid transparent;border-radius:0;padding:0 10px;color:var(--tx2)}
+#bar .k:hover{color:#fff;border-color:transparent;background:rgba(255,255,255,.04)}
+#bar .k.on{color:var(--em);background:transparent;border-color:transparent;box-shadow:inset 0 -1px 0 var(--em)}
+#bar .scn{color:#fff;background:transparent;border:0;box-shadow:none;padding-left:4px;letter-spacing:.3em}
+#bar .grp{border-left:1px solid var(--hl);border-right:1px solid var(--hl);margin:0 4px}
+#bar .dim{color:rgba(255,255,255,.28)}
+#bar #utc{color:rgba(255,255,255,.5)}
+#bar #bFull{font-size:13px;padding:0 9px}
+body{--bb:36px}
+#panel{background:rgba(5,6,8,.94);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-color:var(--hl)!important;padding:12px 14px 18px;counter-reset:sec;color:var(--tx)}
+#panel header{padding:2px 0 12px;border-bottom:1px solid var(--hl);margin-bottom:4px}
+#panel header b{letter-spacing:.34em;font-weight:400;color:var(--tx2)}
+#panel header b::before{background:var(--em);box-shadow:0 0 8px var(--em)}
+#panel header button.ic{color:var(--tx2);border-radius:0}
+#panel h3{counter-increment:sec;border-top:0;padding-top:0;margin:18px 0 8px;display:flex;align-items:center;gap:10px;color:var(--tx2);letter-spacing:.3em;font-weight:400}
+#panel h3::before{content:counter(sec,decimal-leading-zero);color:var(--em);letter-spacing:.1em}
+#panel h3::after{content:"";flex:1;height:1px;background:var(--hl)}
+#panel .row{min-height:28px}
+#panel .row label,#panel .lrow label{color:var(--tx2);letter-spacing:.16em}
+#panel .row span:last-child{color:var(--em);font-variant-numeric:tabular-nums}
+#panel button.b,#panel .seg button{border-color:var(--hl);border-radius:0;color:var(--tx2);padding:7px 4px;letter-spacing:.16em}
+#panel button.b:hover,#panel .seg button:hover{color:#fff;border-color:rgba(255,255,255,.22)}
+#panel button.b.on,#panel .seg button.on{color:var(--em);background:var(--em2);border-color:rgba(240,163,94,.45)}
+#panel .btns{gap:0}#panel .btns .b+.b{border-left:0}
+#panel .chips{gap:0}#panel .chips .b+.b{border-left:0}
+#panel input[type=range]::-webkit-slider-runnable-track{background:linear-gradient(90deg,var(--em) var(--v,50%),rgba(255,255,255,.12) var(--v,50%))}
+#panel input[type=range]::-webkit-slider-thumb{width:3px;height:12px;margin-top:-5.5px;border-radius:0;background:#fff;box-shadow:0 0 6px rgba(240,163,94,.8)}
+#panel input[type=range]::-moz-range-progress{background:var(--em)}
+#panel input[type=range]::-moz-range-thumb{width:3px;height:12px;border-radius:0}
+#exitImm{display:none;position:fixed;top:12px;right:12px;z-index:7;width:30px;height:30px;border:1px solid var(--hl);background:rgba(0,0,0,.5);color:var(--tx);font:12px ui-monospace,monospace;cursor:pointer}
+body.immersive #bar,body.immersive #panel{display:none}
+body.immersive #stage{left:0!important;right:0!important;bottom:0!important}
+body.immersive #exitImm{display:block}
 </style>
 </head>
 <body>
@@ -159,7 +202,7 @@ body.pmin #panel{display:none}
 
 <section id="panel" aria-label="Scene controls">
   <header id="pHead" title="Drag to the other side of the screen">
-    <b>Yurt Steppe</b><small id="pSub"></small>
+    <b>Controls</b><small id="pSub"></small>
     <span class="tools">
       <button class="ic" id="pSmall" aria-label="Smaller panel">−</button>
       <button class="ic" id="pBig" aria-label="Bigger panel">+</button>
@@ -168,7 +211,6 @@ body.pmin #panel{display:none}
     <button class="ic" id="pMin" aria-label="Collapse panel" aria-expanded="true">‹</button>
   </header>
   <div class="body">
-    <div class="btns" style="margin-top:0;grid-template-columns:1fr"><button class="b" id="bFull">Fullscreen</button></div>
 
     <h3>Lights</h3>
     <div id="lights"></div>
@@ -190,7 +232,6 @@ body.pmin #panel{display:none}
     <div class="seg" role="group" aria-label="Camera look" style="grid-template-columns:repeat(4,1fr)"><button data-cam="0">None</button><button data-cam="1">Photo</button><button data-cam="2">CCTV</button><button data-cam="3">Film</button></div>
     <div class="row" style="margin-top:6px"><label for="sPar">Parallax</label><input id="sPar" type="range" min="0" max="1" step=".01"><span></span></div>
     <div class="chips"><button class="b" id="tAuto">Auto camera</button><button class="b" id="tHs">Hotspots</button><button class="b" id="tDepth">Depth map</button></div>
-    <p class="hint">Click a light's dot to switch it. Move the mouse (or tilt your phone) to look from the left or right. Drag this header to dock the panel on the other side.</p>
   </div>
 </section>
 <div id="dropL"></div><div id="dropR"></div>
@@ -204,8 +245,9 @@ body.pmin #panel{display:none}
 
 </div>
 
+<button id="exitImm" aria-label="Exit fullscreen">✕</button>
 <div id="grain"></div>
-<div id="loading"><div><span class="dotr"></span>Yurt Steppe · Kazakh steppe</div><div class="bh">Tap the glowing points to light the stove, open the door and wake the horse</div><div class="rg" aria-hidden="true"></div></div>
+<div id="loading"><div class="ttl"><span class="dotr"></span>Yurt Steppe</div><div class="ln" role="progressbar" aria-label="Loading"><i id="lfill"></i></div></div>
 <nav id="bar" aria-label="Scene bar">
   <span class="k scn"><span class="dotr"></span>Yurt Steppe</span>
   <span class="info dim">/ cam 04 · 1280×720 · h.264</span>
@@ -215,6 +257,7 @@ body.pmin #panel{display:none}
   <span class="grp" role="group" aria-label="Camera"><button class="k" id="kCam" title="Security camera look">Cam</button><button class="k" id="kHd" title="Clean photo look">HD</button></span>
   <button class="k" id="bPlay">▶ Play</button>
   <button class="k on" id="bSound">Audio on</button>
+  <button class="k" id="bFull" title="Fullscreen">⛶</button>
   <button class="k" id="bCtl" aria-expanded="false">Controls</button>
 </nav>
 
@@ -950,14 +993,18 @@ $('pSide').onclick = e => { e.stopPropagation(); S.ui.side = S.ui.side === 'L' ?
 window.addEventListener('resize', layout);
 layout();
 $('bSound').onclick = () => { if (A.auto){ A.auto = false; if (AC && AC.state !== 'running'){ AC.resume(); return; } } toggleAudio(); };
-function goLandscape(){
+const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement;
+function goFull(){
   const el = document.documentElement;
-  if (!document.fullscreenElement && el.requestFullscreen) el.requestFullscreen({ navigationUI:'hide' }).catch(() => {});
-  else if (document.fullscreenElement) document.exitFullscreen?.();
+  if (fsEl()){ (document.exitFullscreen || document.webkitExitFullscreen).call(document); return; }
+  if (document.body.classList.contains('immersive')){ setImm(false); return; }
+  const req = el.requestFullscreen || el.webkitRequestFullscreen;
+  if (req){ try { const r = req.call(el); if (r && r.catch) r.catch(() => setImm(true)); setTimeout(() => { if (!fsEl()) setImm(true); }, 700); return; } catch (_){} }  // refused or ignored: fill the window instead
+  setImm(true);
 }
-if (!document.fullscreenEnabled) $('bFull').style.display = 'none';
-$('bFull').onclick = goLandscape;
-document.addEventListener('fullscreenchange', () => { $('bFull').textContent = document.fullscreenElement ? 'Exit fullscreen' : 'Fullscreen'; });
+function setImm(on){ document.body.classList.toggle('immersive', on); $('bFull').classList.toggle('on', on); }
+$('bFull').onclick = goFull; $('exitImm').onclick = () => setImm(false);
+for (const ev of ['fullscreenchange','webkitfullscreenchange']) document.addEventListener(ev, () => $('bFull').classList.toggle('on', !!fsEl()));
 window.addEventListener('keydown', e => {
   if (e.target.tagName === 'INPUT' || e.target === orbH) return;
   if (e.key === 'd') setMin(!S.ui.min);
@@ -1059,7 +1106,9 @@ async function initMedia(){
   up(3, await buildMask2());
   for (const k of ['rivC','rivF','sky']) V[k] = new Looper(MEDIA[k]);
   V.treeB = mkVid(MEDIA.treeB.src, true); V.treeB.preload = 'none'; V.treeW = mkVid(MEDIA.treeW.src, true); V.treeMix = 1;
-  V.door = mkVid(MEDIA.door.src); V.horse = mkVid(MEDIA.horse.src); V.rain = mkVid(MEDIA.rain.src, true);
+  V.door = mkVid(MEDIA.door.src);
+  // browsers stop preloading a paused clip halfway; the door is scrubbed, so it needs every frame: fetch it whole
+  fetch('assets/video/' + MEDIA.door.src).then(r => r.blob()).then(b => { V.door.src = URL.createObjectURL(b); }).catch(() => {}); V.horse = mkVid(MEDIA.horse.src); V.rain = mkVid(MEDIA.rain.src, true);
   V.horse.addEventListener('ended', () => V.horsePlaying = false);
   const still = (f, unit, flag) => loadImg('assets/images/' + f).then(i => { up(unit, i); gl.useProgram(prog); gl.uniform1f(U[flag], 1); }).catch(e => console.warn(f, e));
   still('rain_wet.jpg', 12, 'uWetOn'); still('flash_lit.jpg', 13, 'uFlashOn'); still('bolt_1.jpg', 14, 'uFlashOn'); still('fire_off.jpg', 15, 'uFireOffOn');
@@ -1071,8 +1120,9 @@ function loadBadge(){
   const vids = [V.door, V.horse, V.rain, V.treeW, V.sky?.v[0], V.rivC?.v[0], V.rivF?.v[0]].filter(Boolean);
   let have = 0; for (const v of vids){ const b = v.buffered; have += v.readyState >= 4 ? 1 : v.duration > 0 && b.length ? Math.min(1, b.end(b.length - 1)/v.duration) : 0; }
   const pc = Math.round(have/vids.length*100), el = $('vload');
-  if (pc >= 99){ el.classList.remove('on'); return true; }
-  el.style.setProperty('--p', Math.max(12, pc)); el.classList.toggle('on', !$('loading')); return false;
+  if (pc >= 99){ el.classList.remove('on'); const lf = $('lfill'); if (lf) lf.style.width = '100%'; return true; }
+  el.style.setProperty('--p', Math.max(12, pc)); el.classList.toggle('on', !$('loading'));
+  const lf = $('lfill'); if (lf) lf.style.width = Math.max(4, pc) + '%'; return false;
 }
 function horseGo(){
   if (!V.on || V.horsePlaying) return false;
