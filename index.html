@@ -189,11 +189,7 @@ body.immersive #bar,body.immersive #panel{display:none}
 body.immersive #stage{left:0!important;right:0!important;bottom:0!important}
 body.immersive #exitImm{display:block}
 @media (max-width:440px){ #bar .grp{display:none} #bar .k{padding:0 7px;letter-spacing:.08em} }
-/* ===== glass backdrop for the drawer and bar: a blurred copy of the scene shows through, no frames ===== */
-#amb{position:fixed;inset:-80px;z-index:0;background:url(plate.jpg) center/cover;filter:blur(50px) saturate(1.3) brightness(.5);pointer-events:none}
-#stage{z-index:1;background:#000}   /* above and below the photo stays black; the glass shows only behind the drawer and bar */
-#panel,#bar{background:linear-gradient(180deg,rgba(255,255,255,.055),rgba(255,255,255,.015)),rgba(6,7,10,.52)!important;-webkit-backdrop-filter:blur(28px) saturate(1.5);backdrop-filter:blur(28px) saturate(1.5);border:0!important;box-shadow:none}
-#panel header{border-bottom:0}
+#stage{background:#000}
 /* ===== hotspots: a small bright point with a thin breathing ring ===== */
 .hs{width:26px;height:26px;margin:-13px 0 0 -13px}
 .hs .tip{display:none}
@@ -203,10 +199,14 @@ body.immersive #exitImm{display:block}
 .hs:hover::before,.hs:focus-visible::before{transform:scale(1.4)}
 .hs.tap::before{animation:hsTap .45s ease-out}
 @keyframes hsTap{0%{transform:scale(1)}35%{transform:scale(1.9);background:var(--em)}100%{transform:scale(1)}}
+/* quick scene keys; the Controls key glows twice after the scene opens */
+#bar .qk .k{padding:0 9px}
+#bar #bCtl.hint{animation:ctlHint 1.2s ease-in-out 2}
+@keyframes ctlHint{0%,100%{box-shadow:none;color:inherit}45%{box-shadow:0 0 0 1px var(--em),0 0 16px 2px rgba(240,163,94,.55);color:#fff;background:rgba(240,163,94,.18)}}
+@media (max-width:640px){ #bar .qk{display:none} }
 </style>
 </head>
 <body>
-<div id="amb" aria-hidden="true"></div>
 <div id="stage"><div id="wrap">
   <canvas id="gl"></canvas>
   <div id="hud"><div class="tr"><span class="rec"></span>CAM 04 · YURT STEPPE<br><span id="clock"></span></div></div>
@@ -271,6 +271,7 @@ body.immersive #exitImm{display:block}
   <span class="info" id="utc"></span>
   <span class="sp"></span>
   <span class="grp" role="group" aria-label="Camera"><button class="k" id="kCam" title="Security camera look">Cam</button><button class="k" id="kHd" title="Clean photo look">HD</button></span>
+  <span class="grp qk" role="group" aria-label="Scene"><button class="k" id="qNight" title="Day or night">☾ Night</button><button class="k" id="qRain" title="Rain on or off">Rain</button><button class="k" id="qRiver" title="Calm or rapid river">Rapid</button><button class="k" id="qBolt" title="Strike lightning">⚡</button></span>
   <button class="k" id="bPlay">▶ Play</button>
   <button class="k" id="bShare">Share</button>
   <button class="k on" id="bSound">Audio on</button>
@@ -1012,12 +1013,17 @@ const orbSliders = { sOrbI:'i', sOrbR:'r', sOrbZ:'z', sShad:'sh' };
 // time: the photo as shot (day) or the night grade; tod 0 / 1
 function setTod(t, ms = 1600){ S.tod = t > .5 ? 1 : 0; tween(() => S.night, v => S.night = v, S.tod ? .72 : .18, ms, 0); syncUI(); }
 $('tDay').onclick = () => setTod(0); $('tNight').onclick = () => setTod(1);
+$('qNight').onclick = () => setTod(S.night > .45 ? 0 : 1);
+$('qRain').onclick = () => { S.rain = S.rain > .05 ? 0 : .55; syncUI(); };
+$('qRiver').onclick = () => setRiver(S.flowGoal > .6 ? .3 : .9);
+$('qBolt').onclick = () => lightning();
 for (const [id, k] of Object.entries(sliders)){ const el = $(id); el.addEventListener('input', () => { S[k] = +el.value; syncUI(); }); }
 for (const [id, k] of Object.entries(orbSliders)){ const el = $(id); el.addEventListener('input', () => { S.orb[k] = +el.value; if (!S.orb.on) S.orb.on = true; syncUI(); }); }
 function syncUI(){
   const put = (el, v, txt) => { if (document.activeElement !== el) el.value = v; fill(el); el.nextElementSibling.textContent = txt; };
   for (const [id, k] of Object.entries(sliders)) put($(id), S[k], Math.round(S[k]*100));
   const nightOn = S.night > .45; $('tNight').classList.toggle('on', nightOn); $('tDay').classList.toggle('on', !nightOn);
+  $('qNight').classList.toggle('on', nightOn); $('qRain').classList.toggle('on', S.rain > .05); $('qRiver').classList.toggle('on', S.flowGoal > .6);
   for (const [id, k] of Object.entries(orbSliders)) put($(id), S.orb[k], Math.round(S.orb[k]*100));
   syncLights();
   $('tSmoke').classList.toggle('on', S.smokeT > .5); $('bOrb').classList.toggle('on', S.orb.on);
@@ -1143,7 +1149,21 @@ function slot(unit){ const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([0,0,0,255])); TX[unit] = t; }
 function up(unit, src){ gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, TX[unit]); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src); }
 function mkVid(src, loop = false){ const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.setAttribute('playsinline', '');
-  v.preload = 'auto'; v.loop = loop; v.src = 'assets/video/' + src; return v; }
+  v.preload = 'auto'; v.loop = loop; v.src = BLOB[src] || 'assets/video/' + src; return v; }
+// every file the scene uses, downloaded whole before it opens (so the door, horse and flashes never stall)
+const BLOB = {};
+async function preloadAll(files){
+  const got = new Array(files.length).fill(0), size = new Array(files.length).fill(0);
+  const show = () => { const t = size.reduce((a, b) => a + b, 0), g = got.reduce((a, b) => a + b, 0); const lf = $('lfill'); if (lf && t) lf.style.width = Math.max(4, Math.min(96, g/t*96)) + '%'; };
+  await Promise.all(files.map(async ([key, url], i) => {
+    try {
+      const r = await fetch(url); size[i] = +r.headers.get('content-length') || 3e6;
+      const rd = r.body.getReader(), parts = [];
+      for (;;){ const { done, value } = await rd.read(); if (done) break; parts.push(value); got[i] += value.length; show(); }
+      BLOB[key] = URL.createObjectURL(new Blob(parts, { type: r.headers.get('content-type') || '' }));
+    } catch (e) { console.warn('preload', url, e); }
+  }));
+}
 // endless clip: two copies of the same video, the next one fades in before the current one ends
 class Looper {
   constructor(m){ this.v = [mkVid(m.src), mkVid(m.src)]; [this.t0, this.t1] = m.win; this.xf = 1.2; this.cur = 0; this.fading = false; this.ready = false; this.playing = false;
@@ -1189,26 +1209,25 @@ async function initMedia(){
   ['uMask2','uDoorV','uHorseV','uTreeB','uTreeW','uRivC','uRivF','uSkyV','uRainV','uWetI','uFlashI','uBoltI','uFireOff'].forEach((k, i) => gl.uniform1i(U[k], 3 + i));
   const rr = (u, r) => gl.uniform4f(U[u], r[0]/W0, r[1]/H0, r[2]/W0, r[3]/H0);
   rr('uRDoor', MEDIA.door.rect); rr('uRHorse', MEDIA.horse.rect); rr('uRTreeB', MEDIA.treeB.rect); rr('uRTreeW', MEDIA.treeW.rect); rr('uRRiv', MEDIA.rivC.rect); rr('uRRivF', MEDIA.rivF.rect); rr('uRSky', MEDIA.sky.rect);
+  const vids = ['rivC','rivF','sky','treeW','door','horse','rain'].map(k => MEDIA[k].src), imgs = ['rain_wet.jpg','flash_lit.jpg','bolt_1.jpg','fire_off.jpg'];
+  await preloadAll([...vids.map(f => [f, 'assets/video/' + f]), ...imgs.map(f => [f, 'assets/images/' + f])]);
   up(3, await buildMask2());
   for (const k of ['rivC','rivF','sky']) V[k] = new Looper(MEDIA[k]);
   V.treeB = mkVid(MEDIA.treeB.src, true); V.treeB.preload = 'none'; V.treeW = mkVid(MEDIA.treeW.src, true); V.treeMix = 1;
   V.door = mkVid(MEDIA.door.src);
-  // browsers stop preloading a paused clip halfway; the door is scrubbed, so it needs every frame: fetch it whole
-  fetch('assets/video/' + MEDIA.door.src).then(r => r.blob()).then(b => { V.door.src = URL.createObjectURL(b); }).catch(() => {}); V.horse = mkVid(MEDIA.horse.src); V.rain = mkVid(MEDIA.rain.src, true);
+  V.horse = mkVid(MEDIA.horse.src); V.rain = mkVid(MEDIA.rain.src, true);
   V.horse.addEventListener('ended', () => V.horsePlaying = false);
-  const still = (f, unit, flag) => loadImg('assets/images/' + f).then(i => { up(unit, i); gl.useProgram(prog); gl.uniform1f(U[flag], 1); }).catch(e => console.warn(f, e));
-  still('rain_wet.jpg', 12, 'uWetOn'); still('flash_lit.jpg', 13, 'uFlashOn'); still('bolt_1.jpg', 14, 'uFlashOn'); still('fire_off.jpg', 15, 'uFireOffOn');
+  const still = (f, unit, flag) => loadImg(BLOB[f] || 'assets/images/' + f).then(i => { up(unit, i); gl.useProgram(prog); gl.uniform1f(U[flag], 1); }).catch(e => console.warn(f, e));
+  V.stills = Promise.all([still('rain_wet.jpg', 12, 'uWetOn'), still('flash_lit.jpg', 13, 'uFlashOn'), still('bolt_1.jpg', 14, 'uFlashOn'), still('fire_off.jpg', 15, 'uFireOffOn')]).then(() => V.stillsOk = true);
   V.on = true;
 }
 const full = v => { const b = v.buffered; return v.duration > 0 && b.length > 0 && b.end(b.length - 1) >= v.duration - .25; };
 // small badge while the clips stream in (slow links can take a minute or two)
 function loadBadge(){
   const vids = [V.door, V.horse, V.rain, V.treeW, V.sky?.v[0], V.rivC?.v[0], V.rivF?.v[0]].filter(Boolean);
-  let have = 0; for (const v of vids){ const b = v.buffered; have += v.readyState >= 4 ? 1 : v.duration > 0 && b.length ? Math.min(1, b.end(b.length - 1)/v.duration) : 0; }
-  const pc = Math.round(have/vids.length*100), el = $('vload');
-  if (pc >= 99){ el.classList.remove('on'); const lf = $('lfill'); if (lf) lf.style.width = '100%'; return true; }
-  el.style.setProperty('--p', Math.max(12, pc)); el.classList.toggle('on', !$('loading'));
-  const lf = $('lfill'); if (lf) lf.style.width = Math.max(4, pc) + '%'; return false;
+  const ok = vids.every(v => v.readyState >= 3) && V.stillsOk, el = $('vload');
+  if (ok){ el.classList.remove('on'); const lf = $('lfill'); if (lf) lf.style.width = '100%'; return true; }
+  return false;
 }
 function horseGo(){
   if (!V.on || V.horsePlaying) return false;
@@ -1372,7 +1391,8 @@ new ResizeObserver(() => W && resize()).observe($('stage'));
   gl.uniform2f(U.uSpill, SCENE.doorSpill[0]/W0, SCENE.doorSpill[1]/H0);
   const dr = SCENE.door; gl.uniform4f(U.uDoorR, dr[0]/W0, dr[1]/H0, dr[2]/W0, dr[3]/H0);
   resize(); renderLights(); renderSwatches(); syncUI();
-  const bootT = performance.now(), bootDone = () => { const l = $('loading'); if (!l || l.classList.contains('out')) return; l.classList.add('out'); setTimeout(() => l.remove(), 1300); };
+  const bootT = performance.now(), bootDone = () => { const l = $('loading'); if (!l || l.classList.contains('out')) return; l.classList.add('out'); setTimeout(() => l.remove(), 1300);
+    setTimeout(() => { if (S.ui.min){ const c = $('bCtl'); c.classList.add('hint'); setTimeout(() => c.classList.remove('hint'), 2600); } }, 2300); };
   if (qs.has('novid')) bootDone();
   applyShared(qs); $('bShare').onclick = share;
   if (!qs.has('novid')) initMedia().catch(e => console.warn('media', e));
@@ -1395,7 +1415,7 @@ new ResizeObserver(() => W && resize()).observe($('stage'));
     S.flowT += dt*(.4 + S.flow*1.8); gl.uniform1f(U.uFT, S.flowT); gl.uniform1f(U.uFlow, S.flow);
     if (Math.random() < dt/30) actions.horse();
     if (V.on){ mediaFrame(dt); if (!V.loaded && (V.lt = (V.lt || 0) + dt) > .5){ V.lt = 0; V.loaded = loadBadge(); if (V.loaded) bootDone(); } }
-    if (now - bootT > 45000) bootDone();
+    if (now - bootT > 240000) bootDone();   // only if something never arrives
     if ((V.at = (V.at || 0) + dt) > .25){ V.at = 0; audioUpdate(); }  // sound follows the scene as it changes (river ramp, tweens)
     fpsN++; if (now - fpsT > 1000){ $('fps').textContent = Math.round(fpsN*1000/(now - fpsT)) + ' fps'; fpsN = 0; fpsT = now;
       $('utc').textContent = new Date().toISOString().slice(0, 19).replace('T', ' ') + ' UTC'; }
