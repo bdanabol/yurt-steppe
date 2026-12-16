@@ -191,7 +191,7 @@ body.immersive #exitImm{display:block}
 @media (max-width:440px){ #bar .grp{display:none} #bar .k{padding:0 7px;letter-spacing:.08em} }
 /* ===== glass backdrop for the drawer and bar: a blurred copy of the scene shows through, no frames ===== */
 #amb{position:fixed;inset:-80px;z-index:0;background:url(plate.jpg) center/cover;filter:blur(50px) saturate(1.3) brightness(.5);pointer-events:none}
-#stage{z-index:1}
+#stage{z-index:1;background:#000}   /* above and below the photo stays black; the glass shows only behind the drawer and bar */
 #panel,#bar{background:linear-gradient(180deg,rgba(255,255,255,.055),rgba(255,255,255,.015)),rgba(6,7,10,.52)!important;-webkit-backdrop-filter:blur(28px) saturate(1.5);backdrop-filter:blur(28px) saturate(1.5);border:0!important;box-shadow:none}
 #panel header{border-bottom:0}
 /* ===== hotspots: a small bright point with a thin breathing ring ===== */
