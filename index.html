@@ -304,7 +304,7 @@ const SCENE = {
 const MAXL = 6;
 
 const S = { tod:0, flow:.3, flowT:0, rain:.55, wind:.35, fog:.3, night:.18, fire:1, door:0, doorT:0, smoke:1, smokeT:1,
-  par:.55, view:0, auto:true, hs:true, depth:0, camMode:1, flowGoal:.3, flash:0, lamps:[], placing:false,
+  par:.55, view:0, auto:true, hs:true, depth:0, camMode:2, flowGoal:.3, flash:0, lamps:[], placing:false,
   orb:{ on:false, u:.27, v:.53, z:.18, i:1.28, r:.6, sh:.87, color:'#ffc58a', w:0 },
   ui:{ side:'L', size:1, min:false } };
 
@@ -917,7 +917,7 @@ function relight(){
 }
 function resetAll(){
   TW.length = 0; saved = null;
-  Object.assign(S, { tod:0, flow:.3, flowGoal:.3, rain:.55, wind:.35, fog:.3, night:.18, fire:1, doorT:0, smokeT:1, par:.55, view:0, auto:true, lamps:[], camMode:1 });
+  Object.assign(S, { tod:0, flow:.3, flowGoal:.3, rain:.55, wind:.35, fog:.3, night:.18, fire:1, doorT:0, smokeT:1, par:.55, view:0, auto:true, lamps:[], camMode:2 });
   Object.assign(S.orb, ORB0);
   renderLights(); renderSwatches(); syncUI();
 }
@@ -1217,15 +1217,27 @@ async function initMedia(){
   V.door = mkVid(MEDIA.door.src);
   V.horse = mkVid(MEDIA.horse.src); V.rain = mkVid(MEDIA.rain.src, true);
   V.horse.addEventListener('ended', () => V.horsePlaying = false);
+  V.doorFrames = decodeFrames(V.door, 12, .75).then(f => { V.doorF = f; }).catch(e => { console.warn('door frames', e); V.doorF = []; });
   const still = (f, unit, flag) => loadImg(BLOB[f] || 'assets/images/' + f).then(i => { up(unit, i); gl.useProgram(prog); gl.uniform1f(U[flag], 1); }).catch(e => console.warn(f, e));
   V.stills = Promise.all([still('rain_wet.jpg', 12, 'uWetOn'), still('flash_lit.jpg', 13, 'uFlashOn'), still('bolt_1.jpg', 14, 'uFlashOn'), still('fire_off.jpg', 15, 'uFireOffOn')]).then(() => V.stillsOk = true);
   V.on = true;
+}
+// pull every frame of a short clip into small canvases (12 per second of clip, scaled down)
+async function decodeFrames(v, fps, scale){
+  if (v.readyState < 1) await new Promise(r => v.addEventListener('loadedmetadata', r, { once:true }));
+  const w = Math.round(v.videoWidth*scale), h = Math.round(v.videoHeight*scale), n = Math.max(2, Math.round(v.duration*fps)), out = [];
+  for (let i = 0; i < n; i++){
+    const t = Math.min(v.duration - .05, i / fps);
+    await new Promise(r => { const done = () => r(); v.addEventListener('seeked', done, { once:true }); v.currentTime = t; setTimeout(done, 1500); });
+    const c = mk(w, h); c.getContext('2d').drawImage(v, 0, 0, w, h); out.push(c);
+  }
+  return out;
 }
 const full = v => { const b = v.buffered; return v.duration > 0 && b.length > 0 && b.end(b.length - 1) >= v.duration - .25; };
 // small badge while the clips stream in (slow links can take a minute or two)
 function loadBadge(){
   const vids = [V.door, V.horse, V.rain, V.treeW, V.sky?.v[0], V.rivC?.v[0], V.rivF?.v[0]].filter(Boolean);
-  const ok = vids.every(v => v.readyState >= 3) && V.stillsOk, el = $('vload');
+  const ok = vids.every(v => v.readyState >= 3) && V.stillsOk && !!V.doorF, el = $('vload');
   if (ok){ el.classList.remove('on'); const lf = $('lfill'); if (lf) lf.style.width = '100%'; return true; }
   return false;
 }
@@ -1257,8 +1269,12 @@ function mediaFrame(dt){
     const t = V.horse.currentTime, D = V.horse.duration; V.w.horse = sm(0, .25, t) * (1 - sm(D - .6, D - .08, t)); }
   else V.w.horse = 0;
   // door: scrubbed to S.door (all-intra clip, so seeking is instant)
-  const dv = V.door;
-  if (dv.readyState >= 1 && dv.duration){
+  const dv = V.door, DF = V.doorF;
+  if (DF && DF.length){
+    const i = Math.round(S.door * (DF.length - 1));
+    if (S.door > .001 && i !== V.doorI){ up(4, DF[i]); V.doorI = i; V.doorUp = true; }
+    V.w.door = V.doorUp ? sm(0, .02, S.door) : 0; gl.uniform1f(U.uDoorVid, 1);
+  } else if (dv.readyState >= 1 && dv.duration){
     const tt = S.door * (dv.duration - .06);
     if (!dv.seeking && Math.abs(dv.currentTime - tt) > .02) dv.currentTime = tt;
     if (dv.readyState >= 2 && !dv.seeking && S.door > .001){ up(4, dv); V.doorUp = true; }
@@ -1414,7 +1430,7 @@ new ResizeObserver(() => W && resize()).observe($('stage'));
     const t = (now - t0)/1000, dt = Math.min(.1, (now - prev)/1000); prev = now;
     if (S.auto && now - lastInput > 3500) mouseT = [Math.sin(t*.23)*.6, Math.sin(t*.17+1)*.35];
     const k = 1 - Math.exp(-dt*3); mouse[0] += (mouseT[0]-mouse[0])*k; mouse[1] += (mouseT[1]-mouse[1])*k;
-    if (!(V.on && S.doorT > S.door && S.door < .01 && !full(V.door))) S.door += Math.max(-dt/3.2, Math.min(dt/3.2, S.doorT - S.door)); S.smoke += (S.smokeT - S.smoke)*(1 - Math.exp(-dt*1.2));
+    if (!(V.on && S.doorT > S.door && S.door < .01 && !V.doorF && !full(V.door))) S.door += Math.max(-dt/3.2, Math.min(dt/3.2, S.doorT - S.door)); S.smoke += (S.smokeT - S.smoke)*(1 - Math.exp(-dt*1.2));
     if (Math.random() < dt*.012*S.rain*S.rain) lightning();
     S.flash = flashAt(now/1000);
     // the river eases toward its goal over ~5 s, and only once both water clips are running, so no layer pops in
