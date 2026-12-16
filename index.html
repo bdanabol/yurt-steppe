@@ -204,6 +204,8 @@ body.immersive #exitImm{display:block}
 #bar #bCtl.hint{animation:ctlHint 1.2s ease-in-out 2}
 @keyframes ctlHint{0%,100%{box-shadow:none;color:inherit}45%{box-shadow:0 0 0 1px var(--em),0 0 16px 2px rgba(240,163,94,.55);color:#fff;background:rgba(240,163,94,.18)}}
 @media (max-width:640px){ #bar .qk{display:none} }
+.hs:focus,.hs:focus-visible{outline:none}
+.hs:focus-visible::after{border-color:var(--em)}
 </style>
 </head>
 <body>
@@ -466,7 +468,13 @@ void main(){
   }
   if (uWTree > .001) img = mix(img, mix(vid(uTreeB, uRTreeB, p), vid(uTreeW, uRTreeW, p), uStrong), m2.b * uWTree);
   if (uWHorse > .001) img = mix(img, vid(uHorseV, uRHorse, p), m2.g * uWHorse);
-  if (uWDoor > .001) img = mix(img, vid(uDoorV, uRDoor, p), m2.r * uWDoor);
+  if (uWDoor > .001){
+    // keep the sharp plate wherever the clip shows the same thing; take the clip only where it really
+    // differs (the moving door, the lit room, the light on the ground) so its softer pixels never show
+    vec3 dvc = vid(uDoorV, uRDoor, p);
+    float dif = smoothstep(.035, .13, length(dvc - img));
+    img = mix(img, dvc, m2.r * uWDoor * dif);
+  }
 
   // ---- separate the warm (fire) light from the plate ----
   float warmK = smoothstep(.04, .22, img.r - img.b) * smoothstep(.15, .45, img.r) * m.a;
@@ -1217,7 +1225,7 @@ async function initMedia(){
   V.door = mkVid(MEDIA.door.src);
   V.horse = mkVid(MEDIA.horse.src); V.rain = mkVid(MEDIA.rain.src, true);
   V.horse.addEventListener('ended', () => V.horsePlaying = false);
-  V.doorFrames = decodeFrames(V.door, 12, .75).then(f => { V.doorF = f; }).catch(e => { console.warn('door frames', e); V.doorF = []; });
+  V.doorFrames = decodeFrames(V.door, 12, PHONE ? .75 : 1).then(f => { V.doorF = f; }).catch(e => { console.warn('door frames', e); V.doorF = []; });
   const still = (f, unit, flag) => loadImg(BLOB[f] || 'assets/images/' + f).then(i => { up(unit, i); gl.useProgram(prog); gl.uniform1f(U[flag], 1); }).catch(e => console.warn(f, e));
   V.stills = Promise.all([still('rain_wet.jpg', 12, 'uWetOn'), still('flash_lit.jpg', 13, 'uFlashOn'), still('bolt_1.jpg', 14, 'uFlashOn'), still('fire_off.jpg', 15, 'uFireOffOn')]).then(() => V.stillsOk = true);
   V.on = true;
